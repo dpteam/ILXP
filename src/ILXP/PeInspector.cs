@@ -61,6 +61,20 @@ namespace ILXP
             public double FileEntropy;
             public long FileSize;
             public string Error;
+
+            // Offsets of the structures the hex viewer annotates. -1 means "not present".
+            public int PeOffset = -1;
+            public int OptionalHeaderOffset = -1;
+            public ushort OptionalHeaderSize;
+            public int SectionTableOffset = -1;
+            public int DataDirectoriesOffset = -1;
+            public int ClrHeaderOffset = -1;
+            public uint CorFlags;
+            public uint EntryPointToken;
+            public uint MetadataRva;
+            public uint MetadataSize;
+            public uint ResourcesRva;
+            public uint ResourcesSize;
         }
 
         public static PeInfo Inspect(string path)
@@ -108,6 +122,7 @@ namespace ILXP
                 }
 
                 info.IsValid = true;
+                info.PeOffset = pe;
                 info.MachineValue = BitConverter.ToUInt16(data, pe + 4);
                 info.Machine = MachineName(info.MachineValue);
                 ushort sectionCount = BitConverter.ToUInt16(data, pe + 6);
@@ -116,6 +131,8 @@ namespace ILXP
                 info.Characteristics = BitConverter.ToUInt16(data, pe + 22);
 
                 int optional = pe + 24;
+                info.OptionalHeaderOffset = optional;
+                info.OptionalHeaderSize = optionalSize;
                 ushort magic = BitConverter.ToUInt16(data, optional);
                 info.Is64Bit = magic == 0x20B;
                 info.EntryPoint = BitConverter.ToUInt32(data, optional + 16);
@@ -125,6 +142,7 @@ namespace ILXP
                 info.Subsystem = BitConverter.ToUInt16(data, optional + 68);
 
                 int dataDirectories = optional + (info.Is64Bit ? 112 : 96);
+                info.DataDirectoriesOffset = dataDirectories;
                 uint cliRva = 0;
                 if (dataDirectories + 15 * 8 <= data.Length)
                 {
@@ -133,6 +151,7 @@ namespace ILXP
                 info.IsManaged = cliRva != 0;
 
                 int sectionTable = optional + optionalSize;
+                info.SectionTableOffset = sectionTable;
                 for (int i = 0; i < sectionCount; i++)
                 {
                     int offset = sectionTable + i * 40;
@@ -174,28 +193,37 @@ namespace ILXP
         private static void ReadClrFlags(PeInfo info, byte[] data, uint cliRva)
         {
             int offset = RvaToOffset(info, cliRva);
-            if (offset < 0 || offset + 24 > data.Length)
+            if (offset < 0 || offset + 40 > data.Length)
             {
                 return;
             }
+
+            info.ClrHeaderOffset = offset;
 
             // IMAGE_COR20_HEADER: cb, MajorRuntimeVersion, MinorRuntimeVersion, MetaData,
             // Flags, EntryPointToken, Resources, StrongNameSignature, ...
             ushort major = BitConverter.ToUInt16(data, offset + 4);
             ushort minor = BitConverter.ToUInt16(data, offset + 6);
             info.ClrVersion = "v" + major + "." + minor;
+            info.MetadataRva = BitConverter.ToUInt32(data, offset + 8);
+            info.MetadataSize = BitConverter.ToUInt32(data, offset + 12);
 
             uint flags = BitConverter.ToUInt32(data, offset + 16);
+            info.CorFlags = flags;
             info.IsIlOnly = (flags & 0x1) != 0;
             info.Requires32Bit = (flags & 0x2) != 0;
             info.Prefers32Bit = (flags & 0x20000) != 0;
+            info.EntryPointToken = BitConverter.ToUInt32(data, offset + 20);
+            info.ResourcesRva = BitConverter.ToUInt32(data, offset + 24);
+            info.ResourcesSize = BitConverter.ToUInt32(data, offset + 28);
 
             uint strongNameRva = BitConverter.ToUInt32(data, offset + 32);
             uint strongNameSize = BitConverter.ToUInt32(data, offset + 36);
             info.HasStrongName = strongNameRva != 0 && strongNameSize != 0;
         }
 
-        private static int RvaToOffset(PeInfo info, uint rva)
+        /// <summary>Maps an RVA to a file offset, or returns -1 when no section covers it.</summary>
+        public static int RvaToOffset(PeInfo info, uint rva)
         {
             foreach (PeSection section in info.Sections)
             {

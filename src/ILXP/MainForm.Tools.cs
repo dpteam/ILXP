@@ -146,6 +146,30 @@ namespace ILXP
         }
 
         // ------------------------------------------------------------------
+        // Hex viewer
+        // ------------------------------------------------------------------
+
+        /// <summary>Opens the hex viewer for the selected assembly.</summary>
+        private void OnHexViewer(object sender, EventArgs e)
+        {
+            TreeNode node = treeView.SelectedNode;
+            while (node != null && node.Parent != null)
+            {
+                node = node.Parent;
+            }
+
+            AssemblyItem item = node == null ? null : node.Tag as AssemblyItem;
+            if (item == null || string.IsNullOrEmpty(item.FilePath))
+            {
+                MessageBox.Show(this, "Open an assembly first.", AppInfo.ProductName,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            HexViewForm.ShowFor(this, item.FilePath);
+        }
+
+        // ------------------------------------------------------------------
         // Explain this method
         // ------------------------------------------------------------------
 

@@ -21,6 +21,7 @@ namespace ILXP
         private ToolStripMenuItem goToIlMenuItem;
         private ToolStripMenuItem searchIlMenuItem;
         private ToolStripMenuItem copyAsMenuItem;
+        private ToolStripMenuItem hexViewerMenuItem;
         private ToolStripMenuItem healthMenuItem;
         private ToolStripMenuItem explainMenuItem;
         private ToolStripMenuItem cleanAssemblyEditMenuItem;
@@ -104,6 +105,7 @@ namespace ILXP
             this.expandAllMenuItem = new ToolStripMenuItem();
             this.collapseAllMenuItem = new ToolStripMenuItem();
             this.expandDepthMenuItem = new ToolStripMenuItem();
+            this.hexViewerMenuItem = new ToolStripMenuItem();
             this.settingsMenuItem = new ToolStripMenuItem();
             this.searchBox = new ToolStripTextBox();
             this.viewMenu = new ToolStripMenuItem();
@@ -229,6 +231,7 @@ namespace ILXP
                 this.backMenuItem,
                 this.forwardMenuItem,
                 new ToolStripSeparator(),
+                this.hexViewerMenuItem,
                 this.settingsMenuItem
             });
             this.viewMenu.DropDownOpening += this.OnViewMenuOpening;
@@ -260,6 +263,11 @@ namespace ILXP
             this.forwardMenuItem.Size = new Size(175, 22);
             this.forwardMenuItem.Text = "&Forward";
             this.forwardMenuItem.Click += this.OnGoForward;
+
+            this.hexViewerMenuItem.Name = "MenuItemViewHex";
+            this.hexViewerMenuItem.Size = new Size(175, 22);
+            this.hexViewerMenuItem.Text = "&Hex viewer...";
+            this.hexViewerMenuItem.Click += this.OnHexViewer;
 
             this.helpMenu.DropDownItems.AddRange(new ToolStripItem[] { this.aboutMenuItem });            this.helpMenu.Name = "HelpToolStripMenuItem";
             this.helpMenu.Size = new Size(44, 20);

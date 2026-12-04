@@ -82,6 +82,10 @@ namespace ILXP
                         return ExplainCommand(options);
                     case "health":
                         return HealthCommand(options);
+                    case "hex":
+                        return HexCommand(options);
+                    case "pe-structure":
+                        return PeStructureCommand(options);
                     case "diff":
                         return DiffCommand(options);
                     case "timeline":
@@ -667,6 +671,14 @@ namespace ILXP
                 return clean;
             }
 
+            if (string.Equals(window, "hex", StringComparison.OrdinalIgnoreCase))
+            {
+                string path = string.IsNullOrEmpty(options.Input) ? Application.ExecutablePath : options.Input;
+                UI.HexViewForm hexViewer = new UI.HexViewForm(HexDocument.Open(path));
+                hexViewer.GoToOffsetForCapture(options.Offset > 0 ? options.Offset : 0x80);
+                return hexViewer;
+            }
+
             return new AboutForm();
         }
         private static int MusicCommand(Options options)
@@ -1120,6 +1132,81 @@ namespace ILXP
             return report.HealthScore >= 40 ? 0 : 1;
         }
 
+        /// <summary>Hex dump of a file plus the map of its PE and metadata structures.</summary>
+        private static int HexCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Input))
+            {
+                Console.Error.WriteLine("error: --hex <file> [--offset <n>] [--length <n>]");
+                return 2;
+            }
+
+            HexDocument document = HexDocument.Open(options.Input);
+            if (document.Bytes == null || document.Bytes.Length == 0)
+            {
+                Console.Error.WriteLine("error: " + (document.LoadNote ?? "the file is empty"));
+                return 1;
+            }
+
+            long offset = options.Offset;
+            if (offset < 0)
+            {
+                offset = 0;
+            }
+            int length = options.Length > 0 ? options.Length : 256;
+
+            Console.WriteLine("file          : " + Path.GetFullPath(options.Input));
+            Console.WriteLine("size          : " + document.Bytes.Length + " bytes");
+
+            if (offset >= document.Bytes.Length)
+            {
+                Console.WriteLine("offset 0x" + offset.ToString("X", CultureInfo.InvariantCulture) +
+                                  " is past the end of the file; nothing to dump.");
+                return 0;
+            }
+
+            byte[] pattern = HexDocument.ParsePattern(options.Match);
+            if (pattern != null && pattern.Length > 0)
+            {
+                long found = document.FindNext(pattern, offset);
+                Console.WriteLine("match         : " +
+                    (found < 0 ? "not found" : "0x" + found.ToString("X", CultureInfo.InvariantCulture)) +
+                    " (" + pattern.Length + " byte(s), searched from 0x" +
+                    offset.ToString("X", CultureInfo.InvariantCulture) + ")");
+            }
+
+            Console.WriteLine();
+            Console.Write(document.FormatRange(offset, length));
+            Console.WriteLine();
+            Console.Write(document.FormatRegionMap());
+            return 0;
+        }
+
+        /// <summary>Region map only: name, start, length and detail for every structure.</summary>
+        private static int PeStructureCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Input))
+            {
+                Console.Error.WriteLine("error: --pe-structure <file>");
+                return 2;
+            }
+
+            HexDocument document = HexDocument.Open(options.Input);
+            Console.Write(document.FormatRegionDetails());
+
+            // Exit 1 means "nothing recognisable", which is a useful signal for scripts.
+            bool recognised = false;
+            for (int i = 0; i < document.Regions.Count; i++)
+            {
+                if (document.Regions[i].Kind != HexRegionKind.CustomData)
+                {
+                    recognised = true;
+                    break;
+                }
+            }
+            return recognised ? 0 : 1;
+        }
+
         /// <summary>
         /// Explains one method: every IL instruction, a nested pseudocode sketch and a
         /// plain-English summary. This is the same report the "Explain this method" menu
@@ -1460,6 +1547,9 @@ namespace ILXP
             Console.WriteLine("  ILXP --explain <assembly> --type <type> [--method <name>]");
             Console.WriteLine("                                           explain one method: IL, pseudocode, meaning");
             Console.WriteLine("                                           regex search over rendered IL (case-insensitive)");
+            Console.WriteLine("  ILXP --hex <file> [--offset <n>] [--length <n>] [--match <bytes>]");
+            Console.WriteLine("                                           hex dump plus the PE/metadata region map");
+            Console.WriteLine("  ILXP --pe-structure <file>               region list (name, start, length, detail)");
             Console.WriteLine("  ILXP --health <assembly>                 PE facts, dependencies, obfuscation fingerprint");
             Console.WriteLine("  ILXP --diff <left> <right>               compare two versions (IL hashes)");
             Console.WriteLine("  ILXP --timeline <folder> [--name <asm>] [--all]");
@@ -1480,7 +1570,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --disasm-x86 <file> [--offset <n>] [--length <n>] [--x64]");
             Console.WriteLine("  ILXP --clean <assembly> [--output <assembly>]   run IL cleanup passes");
             Console.WriteLine("  ILXP --music <file.mid|file.txt> [--output <out.mid|out.txt|out.wav>]");
-            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
+            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
             Console.WriteLine();
             Console.WriteLine("Decompile options:");
             Console.WriteLine("  --language <il|cs|vb>   output language (default: il)");
@@ -1664,6 +1754,14 @@ namespace ILXP
                         case "--method":
                             options.Query = Next(args, ref i, argument);
                             break;
+                        case "--hex":
+                            options.Command = "hex";
+                            options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--pe-structure":
+                            options.Command = "pe-structure";
+                            options.Input = Next(args, ref i, argument);
+                            break;
                         case "--health":
                             options.Command = "health";
                             options.Input = Next(args, ref i, argument);
@@ -1753,10 +1851,10 @@ namespace ILXP
                             options.Is32Bit = true;
                             break;
                         case "--offset":
-                            options.Offset = int.Parse(Next(args, ref i, argument), CultureInfo.InvariantCulture);
+                            options.Offset = ParseNumber(Next(args, ref i, argument));
                             break;
                         case "--length":
-                            options.Length = int.Parse(Next(args, ref i, argument), CultureInfo.InvariantCulture);
+                            options.Length = ParseNumber(Next(args, ref i, argument));
                             break;
                         case "--language":
                             options.Language = Next(args, ref i, argument).ToLowerInvariant();
@@ -1790,6 +1888,16 @@ namespace ILXP
                 }
 
                 return options;
+            }
+
+            /// <summary>Parses a decimal number or a 0x-prefixed hexadecimal one.</summary>
+            private static int ParseNumber(string value)
+            {
+                if (value != null && value.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                {
+                    return int.Parse(value.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                }
+                return int.Parse(value, CultureInfo.InvariantCulture);
             }
 
             private static string Next(string[] args, ref int index, string option)
