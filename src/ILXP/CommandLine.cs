@@ -78,6 +78,8 @@ namespace ILXP
                         return IlMapCommand(options);
                     case "ilsearch":
                         return IlSearchCommand(options);
+                    case "explain":
+                        return ExplainCommand(options);
                     case "health":
                         return HealthCommand(options);
                     case "diff":
@@ -633,6 +635,38 @@ namespace ILXP
                 return timeline;
             }
 
+            if (string.Equals(window, "explain", StringComparison.OrdinalIgnoreCase))
+            {
+                MethodExplanation explanation = null;
+                if (!string.IsNullOrEmpty(options.Input) && !string.IsNullOrEmpty(options.Select))
+                {
+                    try
+                    {
+                        AssemblyDefinition assembly = AssemblyLoader.Load(options.Input).Assembly;
+                        explanation = MethodExplainer.Explain(assembly, options.Select, options.Query);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("Unable to prepare the method explanation for the capture.", ex);
+                    }
+                }
+
+                return new UI.ExplainForm(explanation);
+            }
+
+            if (string.Equals(window, "clean", StringComparison.OrdinalIgnoreCase))
+            {
+                UI.CleanAssemblyForm clean = new UI.CleanAssemblyForm(
+                    options.Input, DeobfuscationPipeline.CreateDefault());
+                if (!string.IsNullOrEmpty(options.Select))
+                {
+                    clean.SelectPassesForCheck(options.Select.Split(','));
+                }
+                // Fill the report so the capture shows a real dry run, not the empty box.
+                clean.RunDryForCapture();
+                return clean;
+            }
+
             return new AboutForm();
         }
         private static int MusicCommand(Options options)
@@ -1086,6 +1120,35 @@ namespace ILXP
             return report.HealthScore >= 40 ? 0 : 1;
         }
 
+        /// <summary>
+        /// Explains one method: every IL instruction, a nested pseudocode sketch and a
+        /// plain-English summary. This is the same report the "Explain this method" menu
+        /// item shows, printed for scripts and for the documentation screenshots.
+        /// </summary>
+        private static int ExplainCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Select))
+            {
+                Console.Error.WriteLine("error: --explain <assembly> --type <full name> [--method <name>]");
+                return 2;
+            }
+
+            AssemblyDefinition assembly = ReadAssembly(options.Input);
+            MethodExplanation explanation;
+            try
+            {
+                explanation = MethodExplainer.Explain(assembly, options.Select, options.Query);
+            }
+            catch (ArgumentException ex)
+            {
+                Console.Error.WriteLine("error: " + ex.Message);
+                return 2;
+            }
+
+            Console.Write(explanation.ToText());
+            return 0;
+        }
+
         /// <summary>Regex search over the IL of every method (the Ctrl+Shift+F engine).</summary>
         private static int IlSearchCommand(Options options)
         {
@@ -1394,6 +1457,8 @@ namespace ILXP
             Console.WriteLine("  ILXP --expand <assembly> [--depth <n>]   preview a tree expansion (node counts)");
             Console.WriteLine("  ILXP --ilmap <assembly> <type> <method>  line -> IL offset map (Ctrl+G source)");
             Console.WriteLine("  ILXP --ilsearch <assembly> <pattern> [--literal] [--ignore-case] [--max <n>]");
+            Console.WriteLine("  ILXP --explain <assembly> --type <type> [--method <name>]");
+            Console.WriteLine("                                           explain one method: IL, pseudocode, meaning");
             Console.WriteLine("                                           regex search over rendered IL (case-insensitive)");
             Console.WriteLine("  ILXP --health <assembly>                 PE facts, dependencies, obfuscation fingerprint");
             Console.WriteLine("  ILXP --diff <left> <right>               compare two versions (IL hashes)");
@@ -1415,7 +1480,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --disasm-x86 <file> [--offset <n>] [--length <n>] [--x64]");
             Console.WriteLine("  ILXP --clean <assembly> [--output <assembly>]   run IL cleanup passes");
             Console.WriteLine("  ILXP --music <file.mid|file.txt> [--output <out.mid|out.txt|out.wav>]");
-            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
+            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
             Console.WriteLine();
             Console.WriteLine("Decompile options:");
             Console.WriteLine("  --language <il|cs|vb>   output language (default: il)");
@@ -1587,6 +1652,16 @@ namespace ILXP
                         case "--ilsearch":
                             options.Command = "ilsearch";
                             options.Input = Next(args, ref i, argument);
+                            options.Query = Next(args, ref i, argument);
+                            break;
+                        case "--explain":
+                            options.Command = "explain";
+                            options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--type":
+                            options.Select = Next(args, ref i, argument);
+                            break;
+                        case "--method":
                             options.Query = Next(args, ref i, argument);
                             break;
                         case "--health":

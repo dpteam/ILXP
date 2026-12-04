@@ -22,6 +22,8 @@ namespace ILXP
         private ToolStripMenuItem searchIlMenuItem;
         private ToolStripMenuItem copyAsMenuItem;
         private ToolStripMenuItem healthMenuItem;
+        private ToolStripMenuItem explainMenuItem;
+        private ToolStripMenuItem cleanAssemblyEditMenuItem;
         private ToolStripMenuItem compareMenuItem;
         private ToolStripMenuItem callGraphMenuItem;
         private ToolStripMenuItem timelineMenuItem;
@@ -89,6 +91,8 @@ namespace ILXP
             this.searchIlMenuItem = new ToolStripMenuItem();
             this.copyAsMenuItem = new ToolStripMenuItem();
             this.healthMenuItem = new ToolStripMenuItem();
+            this.explainMenuItem = new ToolStripMenuItem();
+            this.cleanAssemblyEditMenuItem = new ToolStripMenuItem();
             this.compareMenuItem = new ToolStripMenuItem();
             this.callGraphMenuItem = new ToolStripMenuItem();
             this.timelineMenuItem = new ToolStripMenuItem();
@@ -267,7 +271,7 @@ namespace ILXP
             this.aboutMenuItem.Click += this.OnAbout;
 
             // edit menu
-            this.editMenu.DropDownItems.AddRange(new ToolStripItem[] { this.quickOpenMenuItem, this.goToIlMenuItem, this.searchIlMenuItem, this.findMenuItem, this.copyMenuItem, this.copyAsMenuItem, this.healthMenuItem, this.callGraphMenuItem, this.timelineMenuItem });
+            this.editMenu.DropDownItems.AddRange(new ToolStripItem[] { this.quickOpenMenuItem, this.goToIlMenuItem, this.searchIlMenuItem, this.findMenuItem, this.copyMenuItem, this.copyAsMenuItem, this.explainMenuItem, this.healthMenuItem, this.cleanAssemblyEditMenuItem, this.callGraphMenuItem, this.timelineMenuItem });
             this.editMenu.Name = "EditToolStripMenuItem";
             this.editMenu.Size = new Size(39, 20);
             this.editMenu.Text = "&Edit";
@@ -299,6 +303,16 @@ namespace ILXP
             this.healthMenuItem.Size = new Size(160, 22);
             this.healthMenuItem.Text = "Assembly &health...";
             this.healthMenuItem.Click += this.OnAssemblyHealth;
+
+            this.cleanAssemblyEditMenuItem.Name = "MenuItemEditClean";
+            this.cleanAssemblyEditMenuItem.Size = new Size(160, 22);
+            this.cleanAssemblyEditMenuItem.Text = "&Clean assembly...";
+            this.cleanAssemblyEditMenuItem.Click += this.OnCleanAssemblyDialog;
+
+            this.explainMenuItem.Name = "MenuItemEditExplain";
+            this.explainMenuItem.Size = new Size(160, 22);
+            this.explainMenuItem.Text = "&Explain this method...";
+            this.explainMenuItem.Click += this.OnExplainMethod;
 
             this.compareMenuItem.Name = "MenuItemFileCompare";
             this.compareMenuItem.Size = new Size(155, 22);

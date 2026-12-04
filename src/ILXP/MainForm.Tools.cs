@@ -146,6 +146,134 @@ namespace ILXP
         }
 
         // ------------------------------------------------------------------
+        // Explain this method
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Explains the selected method: every IL instruction, a pseudocode sketch and a
+        /// plain-English summary. A type node explains its first method with a body; a
+        /// property or event node explains its first accessor.
+        /// </summary>
+        private void OnExplainMethod(object sender, EventArgs e)
+        {
+            MethodDefinition method = SelectedMethod();
+            if (method == null)
+            {
+                MessageBox.Show(this, "Select a method, property, event or type first.", AppInfo.ProductName,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            Cursor previous = Cursor;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                MethodExplanation explanation = MethodExplainer.Explain(method);
+                ExplainForm.ShowFor(this, explanation);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Unable to explain the selected method.", ex);
+                MessageBox.Show(this, ex.Message, "Explain method", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                Cursor = previous;
+            }
+        }
+
+        /// <summary>Resolves the selected tree node to a method that can be explained.</summary>
+        private MethodDefinition SelectedMethod()
+        {
+            TreeNode node = treeView.SelectedNode;
+            if (node == null)
+            {
+                return null;
+            }
+
+            MethodDefinition method = node.Tag as MethodDefinition;
+            if (method != null)
+            {
+                return method;
+            }
+
+            TypeDefinition type = node.Tag as TypeDefinition;
+            if (type != null)
+            {
+                return FirstMethodWithBody(type);
+            }
+
+            PropertyDefinition property = node.Tag as PropertyDefinition;
+            if (property != null)
+            {
+                return property.GetMethod ?? property.SetMethod;
+            }
+
+            EventDefinition @event = node.Tag as EventDefinition;
+            if (@event != null)
+            {
+                return @event.AddMethod ?? @event.RemoveMethod;
+            }
+
+            return null;
+        }
+
+        /// <summary>The first method of a type that has a body (compiler-generated names last).</summary>
+        private static MethodDefinition FirstMethodWithBody(TypeDefinition type)
+        {
+            MethodDefinition fallback = null;
+            foreach (MethodDefinition method in type.Methods)
+            {
+                if (fallback == null)
+                {
+                    fallback = method;
+                }
+                if (!method.HasBody || LanguageWriter.IsCompilerGeneratedName(method.Name))
+                {
+                    continue;
+                }
+                return method;
+            }
+            return fallback;
+        }
+
+        // ------------------------------------------------------------------
+        // Clean assembly (pass selection dialog)
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Opens the clean dialog for the selected assembly. The dialog re-reads the file for
+        /// every run, so the assembly that is open in the tree is never modified in place and
+        /// the original file is never written to.
+        /// </summary>
+        private void OnCleanAssemblyDialog(object sender, EventArgs e)
+        {
+            TreeNode node = treeView.SelectedNode;
+            while (node != null && node.Parent != null)
+            {
+                node = node.Parent;
+            }
+
+            AssemblyItem item = node == null ? null : node.Tag as AssemblyItem;
+            if (item == null || string.IsNullOrEmpty(item.FilePath))
+            {
+                MessageBox.Show(this, "Open an assembly first.", AppInfo.ProductName,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            try
+            {
+                CleanAssemblyForm.ShowFor(this, item.FilePath);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Unable to open the clean assembly dialog.", ex);
+                MessageBox.Show(this, ex.Message, "Clean assembly", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        // ------------------------------------------------------------------
         // Compare two assemblies
         // ------------------------------------------------------------------
 

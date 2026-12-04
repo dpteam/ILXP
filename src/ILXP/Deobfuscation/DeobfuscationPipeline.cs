@@ -40,6 +40,12 @@ namespace ILXP.Deobfuscation
                 new SizeOfReplacePass(),
                 new EmptyTypesPass(),
                 new MathReplacePass(),
+                // calli first: a "ldftn; calli" that targets a conversion or parse helper turns
+                // into a direct call, which the two folding passes below can then see.
+                new CalliReplacePass(),
+                new ConvertToIntReplacePass(),
+                new DoubleParseReplacePass(),
+                // Always last: it cleans up the NOPs every other pass leaves behind.
                 new NopRemoverPass()
             };
         }

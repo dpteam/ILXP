@@ -128,6 +128,24 @@ namespace ILXP
             set { values["DecompilerTarget"] = value ?? "auto"; }
         }
 
+        /// <summary>
+        /// Comma separated names of the IL cleanup passes checked in the "Clean assembly"
+        /// dialog. Empty means "never configured", which lets the dialog apply its defaults
+        /// (every pass except the aggressive ones); "(none)" means the user unchecked all.
+        /// </summary>
+        public string CleanPasses
+        {
+            get { return GetString("CleanPasses", string.Empty); }
+            set { values["CleanPasses"] = value ?? string.Empty; }
+        }
+
+        /// <summary>Last destination used by the "Clean assembly" dialog.</summary>
+        public string CleanLastOutput
+        {
+            get { return GetString("CleanLastOutput", string.Empty); }
+            set { values["CleanLastOutput"] = value ?? string.Empty; }
+        }
+
         public string SettingsPath
         {
             get { return filePath; }
