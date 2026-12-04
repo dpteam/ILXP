@@ -178,6 +178,12 @@ dnSpy): **General**, **Tree**, **Output**, **Music**, **Advanced**. Values are s
 `%APPDATA%\ILXP\settings.ini` and applied immediately on OK. "Reset to defaults" clears every
 stored key.
 
+**Portable mode** keeps `settings.ini` and `logs\` next to the executable and writes nothing to
+the profile: pass `--portable`, or drop a `portable.txt` file next to `ILXP.exe`. The flag is
+read before logging starts, so even the first log line stays local. `Settings → General →
+Storage` shows the exact settings file, log folder and which of the two enabled the mode, with
+an *Open folder* button. A read-only folder is tolerated — settings simply are not saved.
+
 Notable options:
 
 * **Tree → Default expand depth (0–9)** – used by *View → Expand to depth…* (`Ctrl+E`).

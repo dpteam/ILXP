@@ -16,6 +16,7 @@ namespace ILXP
         private static readonly object SyncRoot = new object();
         private static TraceSource source;
         private static bool initialized;
+        private static string activeDirectory;
 
         public static void Initialize(string logDirectory = null)
         {
@@ -34,6 +35,7 @@ namespace ILXP
                     string directory = ResolveLogDirectory(logDirectory);
                     if (directory != null)
                     {
+                        activeDirectory = directory;
                         string path = Path.Combine(directory, "ILXP.log");
                         try
                         {
@@ -66,8 +68,73 @@ namespace ILXP
             }
         }
 
+        /// <summary>
+        /// Folder that receives <c>ILXP.log</c>. It is the directory the logger actually
+        /// uses, or - before <see cref="Initialize"/> ran - the one it will use. Nothing is
+        /// created and the log file is not touched, so the settings dialog can display it.
+        /// </summary>
+        internal static string CurrentLogDirectory
+        {
+            get
+            {
+                lock (SyncRoot)
+                {
+                    if (activeDirectory != null)
+                    {
+                        return activeDirectory;
+                    }
+                    return PreviewLogDirectory();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Predicts the log directory without creating it: portable mode always uses the
+        /// program folder, otherwise the first existing directory of the normal chain wins
+        /// (the chain head is what <see cref="Initialize"/> would try to create first).
+        /// </summary>
+        private static string PreviewLogDirectory()
+        {
+            if (PortableMode.Enabled)
+            {
+                return Path.Combine(PortableMode.BaseDirectory, "logs");
+            }
+
+            string applicationData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ILXP", "logs");
+            if (Directory.Exists(applicationData))
+            {
+                return applicationData;
+            }
+
+            string local = Path.Combine(Path.GetDirectoryName(typeof(Log).Assembly.Location) ?? ".", "logs");
+            if (Directory.Exists(local))
+            {
+                return local;
+            }
+
+            return applicationData;
+        }
+
         private static string ResolveLogDirectory(string preferred)
         {
+            // Portable mode: logs live next to the executable and nowhere else. If the
+            // folder is read-only the logger simply stays file-less; no %TEMP% fallback.
+            if (PortableMode.Enabled)
+            {
+                string directory = Path.Combine(PortableMode.BaseDirectory, "logs");
+                try
+                {
+                    Directory.CreateDirectory(directory);
+                    return directory;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("ILXP: cannot use portable log directory '" + directory + "': " + ex.Message);
+                    return null;
+                }
+            }
+
             string[] candidates =
             {
                 preferred,

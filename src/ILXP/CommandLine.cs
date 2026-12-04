@@ -1346,6 +1346,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --accuracy <assembly> [--language il|cs|vb] [--verbose]");
             Console.WriteLine("                                           structural completeness report");
             Console.WriteLine("  ILXP --headless                          command shell on stdin (no window)");
+            Console.WriteLine("  ILXP --portable                          keep settings and logs next to the exe");
             Console.WriteLine("  ILXP --verify <assembly>                 validate instruction operands and branches");
             Console.WriteLine("  ILXP --search <assembly> <query>         quick-open search (fuzzy)");
             Console.WriteLine("  ILXP --expand <assembly> [--depth <n>]   preview a tree expansion (node counts)");
@@ -1595,6 +1596,9 @@ namespace ILXP
                             break;
                         case "--verbose":
                             options.VerboseOutput = true;
+                            break;
+                        case "--portable":
+                            PortableMode.Activate();
                             break;
                         case "--deep":
                             options.Deep = true;

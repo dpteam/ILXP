@@ -104,6 +104,7 @@ namespace ILXP.Tests
                 TestBodyDiff();
                 TestProjectExport();
                 TestCodePreview();
+                TestPortableMode();
                 TestOverloadAndMarshalRoundTrip();
                 TestIlVerifier();
                 TestFixpointExceptionHandlers();
@@ -555,6 +556,33 @@ namespace ILXP.Tests
             Check("screenshot with preview succeeds", capture.ExitCode == 0, capture.ToString());
             Check("screenshot file written", File.Exists(shot) && new FileInfo(shot).Length > 1000,
                 "no image");
+        }
+
+        private static void TestPortableMode()
+        {
+            Section("Portable mode (settings and logs next to the exe)");
+
+            string folder = Path.Combine(workspace, "portable");
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+            Directory.CreateDirectory(folder);
+            string portableExe = Path.Combine(folder, "ILXP.exe");
+            File.Copy(ilxpPath, portableExe);
+
+            CommandResult run = Run(portableExe, new[] { "--portable", "--health", portableExe }, null);
+            Check("portable run succeeds", run.ExitCode == 0, run.ToString());
+            Check("log lands next to the exe", File.Exists(Path.Combine(folder, "logs", "ILXP.log")),
+                "no log in the portable folder");
+
+            // The marker file does the same without the flag.
+            File.WriteAllText(Path.Combine(folder, "portable.txt"), "portable");
+            Directory.Delete(Path.Combine(folder, "logs"), true);
+            CommandResult marked = Run(portableExe, new[] { "--health", portableExe }, null);
+            Check("portable.txt is honoured", marked.ExitCode == 0, marked.ToString());
+            Check("marker also keeps the log local",
+                File.Exists(Path.Combine(folder, "logs", "ILXP.log")), "no log in the portable folder");
         }
 
         private static void TestProjectExport()

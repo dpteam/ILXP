@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using ILXP.Music;
 
@@ -120,6 +122,8 @@ namespace ILXP.UI
                 delegate { return true; },
                 delegate(bool value) { /* always on: the session restore is part of the UX */ });
 
+            AddStorage("General");
+
             // ---------------- Tree ----------------
             AddCheck("Tree", "Lazy references",
                 "Resolve referenced assemblies only when a reference node is expanded. " +
@@ -182,10 +186,19 @@ namespace ILXP.UI
 
             // ---------------- Advanced ----------------
             AddInfo("Advanced", "Settings file", AppSettings.Default.SettingsPath);
-            AddInfo("Advanced", "Log file", "%APPDATA%\\ILXP\\logs\\ILXP.log");
+            AddInfo("Advanced", "Log file", DescribeLogFile());
             AddInfo("Advanced", "Import from ILSpy / dnSpy",
                 "Planned: ILSpy keeps its settings in %APPDATA%\\ICSharpCode\\ILSpy.xml and " +
                 "dnSpy in %APPDATA%\\dnSpy\\*.xml; the importer will map matching options.");
+        }
+
+        /// <summary>Full path of the log file the logger writes, or a short note when there is none.</summary>
+        private static string DescribeLogFile()
+        {
+            string directory = Log.CurrentLogDirectory;
+            return string.IsNullOrEmpty(directory)
+                ? "Logging is disabled (no writable folder)."
+                : Path.Combine(directory, "ILXP.log");
         }
 
         private static string[] DialectNames()
@@ -365,6 +378,135 @@ namespace ILXP.UI
                     return Wrap(label, description);
                 }
             });
+        }
+
+        /// <summary>
+        /// Read-only block that shows where the application stores its files and offers to
+        /// open that folder. The paths come from the same resolvers the writers use, so the
+        /// block also explains portable mode.
+        /// </summary>
+        private void AddStorage(string category)
+        {
+            options.Add(new Option
+            {
+                Category = category,
+                Create = delegate { return CreateStoragePanel(); }
+            });
+        }
+
+        private Panel CreateStoragePanel()
+        {
+            string settingsPath = AppSettings.Default.SettingsPath;
+            string logDirectory = Log.CurrentLogDirectory;
+
+            Panel container = new Panel { Size = new Size(384, 194) };
+
+            Label title = new Label
+            {
+                Text = "Storage",
+                Location = new Point(12, 0),
+                Size = new Size(360, 20),
+                Font = new Font(Font, FontStyle.Bold)
+            };
+            container.Controls.Add(title);
+
+            Label description = new Label
+            {
+                Text = "Files are written here. Portable mode keeps everything next to the executable.",
+                Location = new Point(12, 22),
+                Size = new Size(360, 32),
+                ForeColor = SystemColors.GrayText
+            };
+            container.Controls.Add(description);
+
+            AddStorageRow(container, "Settings file", settingsPath, 56);
+            AddStorageRow(container, "Log folder", logDirectory, 92);
+            AddStorageRow(container, "Mode", PortableMode.DescribeSource(), 128);
+
+            Button open = new Button
+            {
+                Text = "Open folder",
+                Location = new Point(12, 166),
+                Size = new Size(100, 24)
+            };
+
+            string folder = SettingsFolder(settingsPath);
+            if (string.IsNullOrEmpty(folder))
+            {
+                open.Enabled = false;
+            }
+            else
+            {
+                string target = folder;
+                open.Click += delegate { OpenStorageFolder(open, target); };
+            }
+            container.Controls.Add(open);
+
+            return container;
+        }
+
+        /// <summary>One read-only "caption above value" row of the storage block.</summary>
+        private void AddStorageRow(Panel container, string caption, string value, int y)
+        {
+            Label captionLabel = new Label
+            {
+                Text = caption,
+                Location = new Point(12, y),
+                Size = new Size(360, 16),
+                ForeColor = SystemColors.GrayText
+            };
+            container.Controls.Add(captionLabel);
+
+            Label valueLabel = new Label
+            {
+                Text = string.IsNullOrEmpty(value) ? "(unavailable)" : value,
+                Location = new Point(12, y + 16),
+                Size = new Size(360, 18),
+                AutoEllipsis = true
+            };
+            container.Controls.Add(valueLabel);
+        }
+
+        /// <summary>Folder that holds the settings file, or null when the path is unusable.</summary>
+        private static string SettingsFolder(string settingsPath)
+        {
+            try
+            {
+                return string.IsNullOrEmpty(settingsPath) ? null : Path.GetDirectoryName(settingsPath);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Opens the storage folder in Explorer. Any failure (locked-down shell, removed
+        /// folder) disables the button instead of showing an error dialog.
+        /// </summary>
+        private static void OpenStorageFolder(Button button, string folder)
+        {
+            try
+            {
+                if (!Directory.Exists(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
+                using (Process.Start("explorer.exe", "\"" + folder + "\""))
+                {
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Unable to open the settings folder '" + folder + "'.", ex);
+                try
+                {
+                    button.Enabled = false;
+                }
+                catch (Exception)
+                {
+                }
+            }
         }
 
         /// <summary>Builds a fixed-height container with a title control and a description.</summary>

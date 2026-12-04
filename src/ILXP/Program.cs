@@ -14,6 +14,13 @@ namespace ILXP
         [STAThread]
         private static void Main(string[] args)
         {
+            // The portable flag has to be honoured before anything resolves a path,
+            // otherwise the very first log line lands in the profile.
+            if (args != null && Array.IndexOf(args, "--portable") >= 0)
+            {
+                PortableMode.Activate();
+            }
+
             if (args != null && args.Length > 0)
             {
                 NativeMethods.AttachParentConsole();

@@ -208,6 +208,14 @@ namespace ILXP
 
         private string ResolveSettingsPath()
         {
+            // Portable mode writes next to the executable and nowhere else: no probing,
+            // no %APPDATA% / %TEMP% fallback. A read-only folder is handled by Save(),
+            // which logs the failure and keeps the defaults.
+            if (PortableMode.Enabled)
+            {
+                return Path.Combine(PortableMode.BaseDirectory, "settings.ini");
+            }
+
             string[] candidates =
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ILXP", "settings.ini"),
