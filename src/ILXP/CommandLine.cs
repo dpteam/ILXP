@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -88,6 +89,10 @@ namespace ILXP
                         return PeStructureCommand(options);
                     case "diff":
                         return DiffCommand(options);
+                    case "catalog":
+                        return CatalogCommand(options);
+                    case "catalog-search":
+                        return CatalogSearchCommand(options);
                     case "timeline":
                         return TimelineCommand(options);
                     case "bodydiff":
@@ -671,6 +676,29 @@ namespace ILXP
                 return clean;
             }
 
+            if (string.Equals(window, "catalog", StringComparison.OrdinalIgnoreCase))
+            {
+                // The capture uses a throw-away catalog file: a screenshot must never
+                // overwrite the user's real index.
+                string capturePath = Path.Combine(Path.GetTempPath(), "ilxp-catalog-capture.tsv");
+                AssemblyCatalog catalog = new AssemblyCatalog(capturePath);
+                CatalogForm catalogForm = new CatalogForm(catalog);
+                catalogForm.ScanForCapture(string.IsNullOrEmpty(options.Input)
+                    ? Environment.CurrentDirectory
+                    : options.Input);
+
+                // The row count is printed so a test can compare it with the scan result
+                // without reaching into the window internals. --query applies the live
+                // filter, which exercises the same path the search box uses.
+                Console.WriteLine("catalog rows : " + catalogForm.VisibleRowCount);
+                if (!string.IsNullOrEmpty(options.Query))
+                {
+                    catalogForm.SearchForCapture(options.Query);
+                    Console.WriteLine("catalog filtered rows : " + catalogForm.VisibleRowCount);
+                }
+                return catalogForm;
+            }
+
             if (string.Equals(window, "hex", StringComparison.OrdinalIgnoreCase))
             {
                 string path = string.IsNullOrEmpty(options.Input) ? Application.ExecutablePath : options.Input;
@@ -1052,6 +1080,96 @@ namespace ILXP
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// Scans a folder (or a drive) and writes the collection catalog. Without
+        /// <c>--output</c> the default catalog is updated by merging, so a one-folder scan
+        /// never throws away the entries of an earlier scan.
+        /// </summary>
+        private static int CatalogCommand(Options options)
+        {
+            string folder = options.Input;
+            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            {
+                Console.Error.WriteLine("error: --catalog <folder>  (folder not found: " +
+                    (folder ?? "<none>") + ")");
+                return 2;
+            }
+
+            string path = string.IsNullOrEmpty(options.Output)
+                ? AssemblyCatalog.DefaultFilePath
+                : options.Output;
+
+            AssemblyCatalog scanned = new AssemblyCatalog(path);
+            Stopwatch watch = Stopwatch.StartNew();
+            int added = scanned.Scan(folder, options.Recursive, AssemblyCatalog.DefaultMaxFiles, null);
+            watch.Stop();
+
+            AssemblyCatalog result = scanned;
+            int merged = 0;
+            if (string.IsNullOrEmpty(options.Output) && File.Exists(path))
+            {
+                result = AssemblyCatalog.Load(path);
+                merged = result.Merge(scanned);
+            }
+            result.Save();
+
+            Console.Write(result.FormatReport());
+            Console.WriteLine("scan time  : " + watch.Elapsed.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture) + " s");
+            Console.WriteLine("this scan  : " + added.ToString(CultureInfo.InvariantCulture) + " file(s) indexed" +
+                              (merged > 0 ? ", " + merged.ToString(CultureInfo.InvariantCulture) + " new after merge" : string.Empty));
+            Console.WriteLine("written to : " + Path.GetFullPath(path));
+            return result.Entries.Count > 0 ? 0 : 1;
+        }
+
+        /// <summary>
+        /// Prints the entries of a saved catalog that match <c>--query</c> in the assembly
+        /// name, the path or the target framework.
+        /// </summary>
+        private static int CatalogSearchCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Input))
+            {
+                Console.Error.WriteLine("error: --catalog-search <catalog.tsv> [--query <text>]");
+                return 2;
+            }
+            if (!File.Exists(options.Input))
+            {
+                Console.Error.WriteLine("error: catalog not found: " + options.Input);
+                return 2;
+            }
+
+            AssemblyCatalog catalog = AssemblyCatalog.Load(options.Input);
+            string query = options.Query ?? string.Empty;
+            List<CatalogEntry> matches = catalog.Search(query);
+
+            Console.WriteLine("catalog : " + Path.GetFullPath(options.Input));
+            Console.WriteLine("entries : " + catalog.Entries.Count.ToString(CultureInfo.InvariantCulture));
+            Console.WriteLine("query   : " + (query.Length == 0 ? "(all)" : query));
+            Console.WriteLine("matches : " + matches.Count.ToString(CultureInfo.InvariantCulture));
+            Console.WriteLine();
+
+            int shown = 0;
+            foreach (CatalogEntry entry in matches)
+            {
+                if (shown >= 500)
+                {
+                    Console.WriteLine("... " + (matches.Count - shown).ToString(CultureInfo.InvariantCulture) + " more");
+                    break;
+                }
+
+                Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                    "{0,-40} {1,-12} {2,-14} {3,10}  {4}",
+                    entry.AssemblyName ?? string.Empty,
+                    string.IsNullOrEmpty(entry.Version) ? "-" : entry.Version,
+                    string.IsNullOrEmpty(entry.TargetFramework) ? "-" : entry.TargetFramework,
+                    VersionTimeline.FormatSize(entry.Size),
+                    entry.Path));
+                shown++;
+            }
+
+            return matches.Count > 0 ? 0 : 1;
         }
 
         private static int TimelineCommand(Options options)
@@ -1552,6 +1670,9 @@ namespace ILXP
             Console.WriteLine("  ILXP --pe-structure <file>               region list (name, start, length, detail)");
             Console.WriteLine("  ILXP --health <assembly>                 PE facts, dependencies, obfuscation fingerprint");
             Console.WriteLine("  ILXP --diff <left> <right>               compare two versions (IL hashes)");
+            Console.WriteLine("  ILXP --catalog <folder> [--output <catalog.tsv>] [--recursive]");
+            Console.WriteLine("                                           index every assembly in a folder (collection catalog)");
+            Console.WriteLine("  ILXP --catalog-search <catalog.tsv> [--query <text>]");
             Console.WriteLine("  ILXP --timeline <folder> [--name <asm>] [--all]");
             Console.WriteLine("                                           same-named assemblies of different versions");
             Console.WriteLine("  ILXP --bodydiff <left> <right> [--match <text>] [--max <n>]");
@@ -1570,7 +1691,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --disasm-x86 <file> [--offset <n>] [--length <n>] [--x64]");
             Console.WriteLine("  ILXP --clean <assembly> [--output <assembly>]   run IL cleanup passes");
             Console.WriteLine("  ILXP --music <file.mid|file.txt> [--output <out.mid|out.txt|out.wav>]");
-            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
+            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex|catalog] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
             Console.WriteLine();
             Console.WriteLine("Decompile options:");
             Console.WriteLine("  --language <il|cs|vb>   output language (default: il)");
@@ -1609,6 +1730,7 @@ namespace ILXP
             public string Query { get; private set; }
             public string Name { get; private set; }
             public bool All { get; private set; }
+            public bool Recursive { get; private set; }
             public int Depth { get; private set; }
             public int TreeDepth { get; private set; }
             public bool IgnoreCase { get; private set; }
@@ -1771,9 +1893,20 @@ namespace ILXP
                             options.Input = Next(args, ref i, argument);
                             options.Output = Next(args, ref i, argument);
                             break;
+                        case "--catalog":
+                            options.Command = "catalog";
+                            options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--catalog-search":
+                            options.Command = "catalog-search";
+                            options.Input = Next(args, ref i, argument);
+                            break;
                         case "--timeline":
                             options.Command = "timeline";
                             options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--recursive":
+                            options.Recursive = true;
                             break;
                         case "--name":
                             options.Name = Next(args, ref i, argument);

@@ -146,6 +146,28 @@ namespace ILXP
         }
 
         // ------------------------------------------------------------------
+        // Collection catalog
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Opens the collection catalog window. The catalog itself lives next to the
+        /// settings (%APPDATA%\ILXP\catalog.tsv, or next to the exe in portable mode) and
+        /// the folder box starts at the current directory.
+        /// </summary>
+        private void OnCollectionCatalog(object sender, EventArgs e)
+        {
+            try
+            {
+                CatalogForm.ShowFor(this);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Unable to open the collection catalog.", ex);
+                MessageBox.Show(this, ex.Message, "Collection catalog", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        // ------------------------------------------------------------------
         // Hex viewer
         // ------------------------------------------------------------------
 
