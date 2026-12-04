@@ -357,7 +357,7 @@ the remaining obfuscated member names inside `StatementDecompiler`.
 
 * [ARCHITECTURE.md](ARCHITECTURE.md) – how the decompiler and UI fit together
 * [ROADMAP.md](ROADMAP.md) – planned work
-* [IDEAS.md](IDEAS.md) – feature backlog (music, tree, dialects, compatibility)
+* [ROADMAP.md](ROADMAP.md) – feature backlog (music, tree, dialects, compatibility)
 * [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) – findings for the shipped native tools
 * [PROJECT_STATE.md](PROJECT_STATE.md) – state, conventions, next steps
 * [PROMPT.md](PROMPT.md) – original task statement and rules

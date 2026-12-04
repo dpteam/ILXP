@@ -11,7 +11,7 @@ date whenever a milestone is reached.
    listeners.
 4. Support any MSIL input, including damaged assemblies and memory dumps.
 5. Commit regularly; the user pushes manually.
-6. Documentation files (this one, `ROADMAP.md`, `IDEAS.md`, `ARCHITECTURE.md`,
+6. Documentation files (this one, `ROADMAP.md`, `ROADMAP.md`, `ARCHITECTURE.md`,
    `REVERSE_ENGINEERING.md`, `README.md`, `PROMPT.md`) must be updated as the project evolves.
 
 ## Current build status
@@ -113,7 +113,7 @@ Verified manually:
 8. `AssemblyResolver` probes the GAC by directory layout; it does not use the Fusion API.
 9. `VbWriter.GetTypeName` prints .NET type names (`Int32`, `String`) — valid VB, not idiomatic.
 10. Output dialects currently affect the header and expose capability flags; the full
-   version-specific syntax matrix is tracked in `IDEAS.md`.
+   version-specific syntax matrix is tracked in `ROADMAP.md`.
 11. Music rendering takes ~15 s for a 2-minute tune on first play (cached afterwards). A
    streaming/real-time synth would remove the wait.
 
@@ -187,7 +187,7 @@ re-run on a fresh decompiled snapshot.
 1. IL-offset ⇄ source-line navigation (needs a line→offset map from the writers).
 2. Finish renaming `StatementDecompiler` internals.
 3. Port ILSpy/dnSpy features together with their settings, plus an ILSpy/dnSpy settings
-   importer (see `IDEAS.md`, level 2).
+   importer (see `ROADMAP.md`, level 2).
 4. Extend exact fidelity to `System.Data.dll` (it loses ~100 method bodies and the verifier
    reports P/Invoke related findings the CLR accepts), and rebuild marshalling types that need
    an extra payload (fixed-size strings/arrays, custom marshalers) once `MarshalInfo` carries it.

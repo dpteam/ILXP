@@ -1,123 +1,244 @@
-﻿# Roadmap
+﻿# ROADMAP — план и backlog
 
-Status legend: `[x]` done, `[~]` in progress / partially done, `[ ]` planned.
+Единый файл: здесь и стратегия по этапам, и полный список идей. Раньше это были два файла
+(`ROADMAP.md` + `IDEAS.md`), теперь один — чтобы не искать идею в двух местах.
 
-## Phase 1 вЂ“ restore the original application (done)
+Легенда: `[x]` готово, `[~]` в работе, `[ ]` запланировано.
 
-- [x] Initialise git and a Visual Studio `.gitignore`.
-- [x] Decrypt and inline the obfuscated string table (354 strings, `tools/Decrypt-Strings.ps1`).
-- [x] Reconstruct the project as an SDK-style solution targeting `net40`.
-- [x] Recover the application icon from `refs/239.ico` в†’ `ILXP.ico`.
-- [x] Extract the designer resources from the lost `.resx` files into `src/ILXP/Resources`.
-- [x] Replace the missing `My.Settings`/`My.Resources` with `AppSettings`/`AppResources`.
-- [x] Reconstruct the missing token list type and the VB application framework.
-- [x] Rename all types and files (`GClassN` в†’ meaningful names).
-- [x] Rewrite the UI layer (`MainForm`, `AboutForm`, `CodeEditor`, `BorderPanel`,
-      `UiThread`) with named members, properties and event handlers.
-- [x] Logging through `Trace` with a UTF-8 file listener and an optional console listener.
-- [x] Command line mode with `--list`, `--decompile`, `--resources`, `--ildasm`, `--ilasm`,
-      `--disasm-x86`, `--clean`.
-- [x] Embed Mono.Cecil 0.9.6.4 and Mono.Cecil.Pdb as decompiled source projects.
-- [x] Reverse engineer and integrate the four binaries from `refs/_MayBeNeedReverse`
-      (see `REVERSE_ENGINEERING.md`).
-- [x] Replace the native tools with managed implementations (ILDasm, ILAsm, x86 disassembler,
-      GAC resolver); `--native` still uses the shipped binaries.
-- [x] About box: interactive water logo, music player with track selection and MIDI import.
-- [x] Recursive folder loading and a lazily expanded tree (references are browsable).
-- [x] Output dialects (C# 1.0–9.0, SharpDevelop, VB).
-- [x] Baseline support for damaged inputs: `AssemblyLoader` carves a valid PE image out of a
-      larger blob (memory dump, appended data) and retries (verified with `tools/Test-Carving.ps1`).
-- [x] Single-file build: Cecil is compiled into `ILXP.exe`; `native/` is no longer shipped and
-      all native functionality is replaced by managed code.
-- [x] About box: interactive water logo (large, visible ripples), music player with the full
-      General MIDI instrument set, track selection, MIDI import/export.
-- [x] Recursive folder loading, lazily expanded browsable tree, tree search, expand/collapse.
-- [x] Output dialects (C# 1.0–9.0, SharpDevelop, VB) and target-runtime detection.
+**Порядок = приоритет.** Глобально идём от простого к сложному: сначала дешёвые и заметные
+вещи, потом аналитика, потом деобфускация, потом совместимость и data hoarding. Внутри каждой
+категории — тот же принцип: сначала то, что делается за час, затем то, что за неделю.
 
-## Phase 2 вЂ“ finish the deobfuscation of the source (in progress)
+---
 
-- [~] Rename the remaining `smethod_N` helpers in `StatementDecompiler` (public entry points
-      are done; internal helpers still use decompiler names).
-- [~] Replace `Microsoft.VisualBasic` helpers (`Operators.CompareString`, `ProjectData`,
-      `Conversions`, `Interaction.IIf`, `StaticLocalInitFlag`) with plain C#.
-- [~] Replace `ArrayList` with `List<Instruction>`/`List<string>` and remove `checked` noise
-      where it is not required for behaviour.
-- [ ] Remove dead code left by the VB compiler (`_003C`/`_0024` method names, unreachable
-      branches).
-- [ ] Normalise formatting (tabs в†’ spaces, file headers) once the member names are final.
+## 0. Сделано (история)
 
-## Phase 3 вЂ“ merge functionality from `refs`
+### Восстановление исходного приложения
+- [x] Git + Visual Studio `.gitignore`, `.gitattributes`.
+- [x] Расшифрован и встроен строковый шифр (354 строки, `tools/Decrypt-Strings.ps1`).
+- [x] Проект пересобран как SDK-style solution под `net40`.
+- [x] Иконка восстановлена из `refs/239.ico` → `ILXP.ico`.
+- [x] Designer-ресурсы вытащены из потерянных `.resx` в `src/ILXP/Resources`.
+- [x] `My.Settings` / `My.Resources` заменены на `AppSettings` / `AppResources`.
+- [x] Восстановлен тип списка токенов и VB application framework.
+- [x] Все типы и файлы переименованы (`GClassN` → осмысленные имена).
+- [x] UI переписан (`MainForm`, `AboutForm`, `CodeEditor`, `BorderPanel`, `UiThread`).
+- [x] Логирование через `Trace` (UTF-8 файл + консоль).
+- [x] CLI: `--list`, `--decompile`, `--resources`, `--ildasm`, `--ilasm`, `--disasm-x86`, `--clean`.
+- [x] Mono.Cecil 0.9.6.4 и Mono.Cecil.Pdb вкомпилированы как исходники.
+- [x] Реверс четырёх бинарей из `refs/_MayBeNeedReverse` (см. `REVERSE_ENGINEERING.md`).
+- [x] Нативные инструменты заменены managed-реализациями (ILDasm, ILAsm, x86-дизассемблер,
+      GAC-резолвер); `--native` оставлен как опция.
+- [x] Один exe на выходе: Cecil внутри, `native/` не копируется в билд.
+- [x] Рекурсивная загрузка папок, ленивое раскрываемое дерево, поиск, expand/collapse.
+- [x] Выходные диалекты (C# 1.0–9.0, SharpDevelop, VB) и определение целевого рантайма.
+- [x] Baseline для повреждённых входов: карвинг PE из блоба (`tools/Test-Carving.ps1`).
 
-Dependency order matters: de4dot-family sources need **dnlib**; Unscrambler needs
-**AsmResolver**; dnSpy needs a modern WPF/.NET stack and must be ported selectively.
+### About / музыка / вода
+- [x] Логотип — интерактивная «вода» (`UI/WaterLogo.cs`): крупные бульки, клик и перетаскивание,
+      фоновые капли, голубая рефракция и блики по лапласиану.
+- [x] Музыка включается при открытии About и выключается при закрытии, кнопка вкл/выкл.
+- [x] «Another music...»: встроенные треки, импорт MIDI, импорт TXT, экспорт в MIDI/WAV.
+- [x] Полноценный GM-движок (`Music/InstrumentMap.cs`, `Music/Synthesizer.cs`): все 128 программ
+      и вся карта ударных (35–81), свои осцилляторы, ADSR, фильтр, вибрато, детюн, PWM.
+- [x] Рендер в WAV потоком + кэш по хешу содержимого.
+- [x] **Пиано-ролл в About** (`UI/PianoRoll.cs`): живая лента нот под логотипом, ноты
+      разбираются один раз на трек (NoteOn/NoteOff со стеком по каналу и высоте), диапазон
+      подстраивается под трек, 30 fps только во время проигрывания, без аллокаций в `OnPaint`,
+      `SimulateForCapture(2.5)` для детерминированного кадра.
 
-### 3.1 Libraries
+### Дерево / UI
+- [x] Ленивое дерево: `References` раскрываются по клику, внутрь можно зайти.
+- [x] Кликабельные Base Types / интерфейсы.
+- [x] Quick Open (`Ctrl+P`) с нечётким поиском и индексом.
+- [x] Безопасный Expand All: breadth-first, бюджет 25 000 узлов, `DoEvents` между уровнями.
+- [x] Настройка глубины 0–9 / бесконечность (`Ctrl+E`).
+- [x] Диалог настроек в стиле ILSpy/dnSpy (General / Tree / Output / Music / Advanced).
+- [x] **Автопредпросмотр кода** (как в ILSpy/dnSpy): выбор типа/неймспейса/сборки
+      декомпилируется в фоне и показывается сразу, с телами; плашка с **Cancel** возвращает
+      ровно тот документ, что был до этого. Проверка: `--ui-selfcheck`.
+- [x] **Тихий запуск + `Del`**: окно стартует пустым, `Del` закрывает текущую сборку целиком
+      (раньше Close удалял выделенный дочерний узел — это был баг).
+- [x] **References одним узлом**: `References → SomeAssembly (ver)` раскрывается сразу в
+      неймспейсы и показывает и код, и метаданные; неймспейсы группируются по всем модулям.
+- [x] Копировать как: полное имя, короткое, сигнатура, IL метода, C#/VB метода, объявление
+      типа, список ссылок, целевой рантайм, ключ навигации.
+- [x] Навигация IL ⇄ строка: `IlLineMap`, `Ctrl+G`, статус-бар с оффсетом под курсором.
+- [x] Поиск по IL (regex/literal, `Ctrl+Shift+F`, `--ilsearch`).
+- [x] **`--portable`**: флаг или маркер `portable.txt` рядом с exe держат `settings.ini` и
+      `logs\` только в папке программы; `Settings → General → Storage` показывает пути.
 
-- [ ] Download dnlib (net40-compatible release), decompile with ILSpyCmd, embed as
-      `src/dnlib` and add to the solution.
-- [ ] Embed AsmResolver (already present as decompiled source in `refs/AsmResolver*`) as
-      `src/AsmResolver` and make it compile on `net40`.
-- [x] Mono.Cecil / Mono.Cecil.Pdb embedded as source.
-- [ ] Decide whether to merge the resulting assemblies into a single executable
-      (ILRepack-style) or keep them side by side.
+### Аналитика
+- [x] `--accuracy`: сколько метаданных реально попало в текст (IL 100 %, C# 99.9 %, VB 99.6 %).
+- [x] `--verify`: проверка всех операндов и целей ветвлений.
+- [x] `--headless`: скриптовая оболочка.
+- [x] Health report сборки (`--health`): PE-факты, энтропия, CorFlags, резолв зависимостей,
+      балл 0–100 и вердикт.
+- [x] Fingerprint обфускатора: Confuser/ConfuserEx, .NET Reactor, Eazfuscator, SmartAssembly,
+      Dotfuscator, Babel, Crypto Obfuscator, Agile.NET, Xenocode, ILProtector, MPRESS, UPX,
+      Themida + общие индикаторы. Чистая сборка 8/100, обфусцированная 56/100.
+- [x] Diff двух версий (`--diff`): идентичность метаданных + хеш IL, не зависит от оффсетов.
+- [x] **Timeline версий** (`--timeline <folder> [--name <asm>] [--all]`,
+      `Edit → Version timeline…`): одноимённые сборки разных версий рядом — версия, TFM, дата,
+      размер, оценка обфускации; сортировка по версии; битые файлы пропускаются.
+- [x] Preservation bundle (`--bundle`): оригинальные байты + PDB, IL-листинг, декомпиляция в
+      IL/C#/VB, ресурсы, health-отчёт, manifest с SHA-256.
+- [x] Call graph explorer (`--callgraph`): fan-out, fan-in, «сироты», циклы (итеративный Tarjan).
+- [x] Fixpoint-тест (`--fixpoint`): decompile → ilasm → diff, **100 % / 100 %** на ILXP.exe,
+      System.Core, System.Xml, mscorlib.
+- [x] Верификатор тел (`--ilverify`): симуляция стека, калиброван на mscorlib/System/Core/Xml.
+- [x] `--bodydiff`: первая точка расхождения хешируемых тел.
+- [x] Экспорт в проект (`--project`): csproj/vbproj с `TargetFrameworkVersion` и `HintPath`,
+      файл на top-level тип в папках-неймспейсах, `AssemblyInfo`, `Resources/`, `manifest.txt`.
 
-### 3.2 de4dot
+### Точность round trip
+- [x] **Точная эквивалентность**: 100 % по членам и 100 % по телам на ILXP.exe (4 251 тело),
+      System.Core (7 852), System.Xml (12 251), mscorlib (25 337).
+- [x] Exception handlers (`.try`/`catch`/`finally`/`filter`/`fault`), `.override`, `native int`,
+      `[.module]` для forward-ссылок, `.assembly extern` с public key token.
+- [x] Пересобранный `ilxp.exe` запускает GUI и декомпилирует чужие сборки со 100 % accuracy;
+      `PEVerify` даёт те же 4 замечания, что у оригинала.
+- [x] **Идентичность сборки при пересборке**: `.ver`, имя и культура главного `.assembly`
+      читаются (раньше любая пересборка становилась `1.0.0.0`), `IlWriter` пишет версию в
+      правильном порядке `Major:Minor:Build:Revision`. Включая mscorlib.
 
-- [ ] Port `de4dot.blocks` (control-flow graph, blocks, emulation helpers).
-- [ ] Port `de4dot.code.renamer` (heuristic renaming of types/methods/fields/properties).
-- [ ] Port the deobfuscator plug-ins in priority order: Confuser/ConfuserEx, .NET Reactor,
-      Eazfuscator, SmartAssembly, Babel, CryptoObfuscator, Dotfuscator, Xenocode, ...
-- [ ] Port `AssemblyData` (string decrypter + method rewriter service).
-- [ ] Port `de4dot.mdecrypt` (native method decryption support).
+### Тестирование / CI
+- [x] `tests/ILXP.Tests`: свой раннер без зависимостей, 166 проверок.
+- [x] Свой обфускатор с нуля (`TestObfuscator`): переименование, NOP, opaque-предикаты,
+      мусорные типы, разворачивание коротких ветвлений.
+- [x] GitHub Actions: AnyCPU/x86/x64, тесты, smoke, отчёт о точности, скриншоты, артефакты.
+- [x] Исправлены грабли CI: конфигурации в `.slnx`, платформенные сборки через проект,
+      restore с тем же `-p:Platform`, `src/Cecil.Pdb` не выпадает из git.
+- [x] Скриншоты в README (`docs/screenshot-*.png`).
 
-### 3.3 Unscrambler
+---
 
-- [x] Port `SizeOfReplace`, `EmptyTypeReplace`, `NopRemover` as Cecil passes.- [x] Port `MathReplace` (constant folding of `System.Math` calls); verified with
-      `tools/Test-MathPass.ps1` (`Math.Abs(-5)` → `5`, `Math.Sqrt(16.0)` → `4.0`).
-- [ ] Port `ConvertToIntReplace`, `DoubleParseReplace`, `CalliReplace`, `HideCallsRemover`,
-      `LocalsToFieldRemover`, `InterfaceLoopRemover`.
-- [ ] Add a GUI "Clean assembly" action with a pass selection dialog.
+## 1. Уровень 1 — быстро и заметно
 
-### 3.4 dnSpy / ILSpy
+- [ ] **Больше своих настроек**: тема (светлая/тёмная), шрифт редактора и размер, показывать
+      IL-комментарии, автораскрытие дерева при загрузке, лимит истории навигации, формат
+      логов, «спрашивать перед очисткой».
+- [ ] **Перенос настроек из ILSpy/dnSpy**: при переносе фич тащить и их настройки
+      (ILSpy: `%APPDATA%\ICSharpCode\ILSpy.xml`; dnSpy: `%APPDATA%\dnSpy\*.xml`), маппить
+      совпадающие ключи в `AppSettings`, неизвестные складывать в раздел «Imported
+      (read-only)». Плюс импорт/экспорт `.ilxp-settings` для переноса между машинами.
+- [ ] **Batch mode**: декомпиляция дерева папок в IL/C#/VB (`--batch <folder> --output <dir>`).
+- [ ] **«Объясни мне этот метод»**: пошаговый разбор IL → псевдокод → смысл (эвристики:
+      чтение полей, циклы, строки). Отлично для обучения.
+- [ ] **Встроенный hex-вьюер** с подсветкой структур PE/метаданных.
+- [ ] **Карта зависимостей**: граф сборок с подсветкой отсутствующих.
+- [ ] **Генератор тестовых сборок**: собрать сборку с заданными конструкциями (generics, async,
+      события, P/Invoke) и прогнать по ней весь пайплайн — регрессия декомпилятора.
+- [ ] **Каталог коллекции**: просканировать папку/диск, построить индекс всех .NET-сборок
+      (имя, версия, TFM, обфускация, дата), хранить в JSON/SQLite, искать по нему.
 
-- [ ] Port the ILSpy-style C# decompiler pipeline (the current C# output is a declaration
-      outline plus statement-level bodies).
-- [ ] Port dnSpy's hex editor view and metadata tables view.
-- [ ] Port dnSpy's assembly explorer features (search, bookmarks, tabs).
-- [ ] Port dnSpy's BAML/resources viewers where they fit the `net40`/WinForms architecture.
+## 2. Уровень 2 — аналитика
 
-## Phase 4 вЂ“ robustness and damaged inputs
+- [ ] **`--fixpoint` для System.Data.dll**: теряется ~100 тел, верификатор даёт P/Invoke
+      замечания, которые CLR принимает. Требует разбора `runtime managed` и extern-методов.
+- [ ] **Marshal-типы с payload**: `FixedSysString`, `FixedArray`, `CustomMarshaler` сейчас
+      пропускаются с предупреждением, потому что пересобранный `MarshalInfo` не хранит
+      дополнительных данных.
+- [ ] **Аннотации поверх кода**: заметки, привязанные к оффсету IL, сохраняются в проекте.
+- [ ] **Сравнение «до/после деобфускации»** бок о бок с подсветкой изменённых инструкций.
+- [ ] **Проверка воспроизводимости**: для каждой сборки хранить, что удалось восстановить,
+      и «степень сохранности» (0–100).
+- [ ] **BAML/XAML-просмотрщик** для WPF-сборок.
 
-- [x] Baseline PE carving: `AssemblyLoader` searches a blob for a valid PE header and retries.
-- [ ] Read assemblies from raw memory dumps (search for the `MZ`/PE header inside a blob).
-- [ ] Read assemblies with a damaged metadata root (partial tables, bad RVAs).
-- [ ] Fall back to a raw PE/IL reader when Cecil refuses to open the file.
-- [ ] Tolerate missing references (resolve lazily, never crash the tree).
-- [ ] Fuzz the tree builder and the writers with truncated/corrupted assemblies.
-- [ ] Preserve the original file bytes and expose them in the hex viewer.
+## 3. Уровень 3 — деобфускация
 
-## Phase 5 вЂ“ quality
+### Пайплайн и Unscrambler
+- [x] Портированы `SizeOfReplace`, `EmptyTypeReplace`, `MathReplace`, `NopRemover`.
+- [ ] Портировать `ConvertToIntReplace`, `DoubleParseReplace`, `CalliReplace`,
+      `HideCallsRemover`, `LocalsToFieldRemover`, `InterfaceLoopRemover`
+      (исходники: `refs/Unscrambler/Unscrambler.Features*`).
+- [ ] GUI-действие «Clean assembly» с диалогом выбора пассов.
+- [ ] **Time-travel пайплайна**: для одного метода хранить IL до/после каждого пасса и
+      показывать слайдером. Очень помогает писать новые деобфускаторы.
+- [ ] **Свой набор тестовых обфускаторов** (расширять `TestObfuscator`): control-flow
+      flattening, string encryption, proxy calls, анти-дамп, анти-тампер. Тогда качество
+      деобфускации можно мерить численно, без скачивания протекторов.
 
-- [x] `tests/ILXP.Tests`: dependency-free test runner (40 checks) covering CLI, accuracy,
-      managed round trip, cleanup passes, obfuscation round trip, damaged input, music and
-      headless mode.
-- [x] From-scratch test obfuscator (`TestObfuscator`): renaming, NOP insertion, opaque
-      predicates, junk types, short-branch expansion.
-- [x] `--accuracy` structural completeness metric (measured on ILXP.exe: IL 100 %, C# 99.9 %,
-      VB 99.6 %).
-- [x] `--verify` instruction/operand validation.
-- [x] `--headless` scriptable shell.
-- [x] GitHub Actions workflow: AnyCPU/x86/x64 builds, tests, smoke test, accuracy report,
-      screenshots and artifacts.
-- [ ] Add more obfuscator transforms (control-flow flattening, string encryption, proxy calls)
-      so deobfuscation quality can be measured numerically.
-- [ ] Improve the C#/VB writers: attributes, generics, events, constructors, string escaping.
-- [ ] Localisation-ready UI strings.
-- [ ] Verify Windows XP compatibility (no APIs newer than .NET 4.0, no DPI-only APIs).
+### Библиотеки
+- [ ] Скачать dnlib (net40-совместимый релиз), декомпилировать, вложить как `src/dnlib`.
+- [ ] Вложить AsmResolver (в `refs/AsmResolver*` уже лежит декомпилированный исходник) как
+      `src/AsmResolver` и заставить собираться под `net40`.
+- [ ] Решить, сливать ли получившиеся сборки в один exe (ILRepack-style) или держать рядом.
 
-## Phase 6 вЂ“ preservation extras
+### de4dot
+- [ ] Портировать `de4dot.blocks` (control-flow graph, blocks, эмуляция).
+- [ ] Портировать `de4dot.code.renamer` (эвристическое переименование).
+- [ ] Плагины по приоритету: Confuser/ConfuserEx, .NET Reactor, Eazfuscator, SmartAssembly,
+      Babel, CryptoObfuscator, Dotfuscator, Xenocode.
+- [ ] Портировать `AssemblyData` (string decrypter + method rewriter service).
+- [ ] Портировать `de4dot.mdecrypt` (нативная расшифровка методов).
+- [ ] **База восстановленных имён**: один раз переименовал `a.b.c` → сохраняется в
+      `%APPDATA%\ILXP\symbols\<sha256>.json` и применяется при следующей декомпиляции этой же
+      сборки. Data-hoarder-friendly.
 
-- [ ] Batch mode: decompile a directory tree into IL/C#/VB.
-- [ ] Diff two assembly versions (metadata + IL).
-- [ ] Export a "preservation bundle": original bytes, IL, resources, metadata report.
-- [ ] Document the original CodeReflect behaviour and the differences introduced by ILXP.
+### dnSpy / ILSpy
+- [ ] Портировать ILSpy-style конвейер C#-декомпилятора (сейчас C# — outline + тела).
+- [ ] Портировать hex-редактор и просмотр таблиц метаданных из dnSpy.
+- [ ] Портировать фичи Assembly Explorer (поиск, закладки, табы).
+- [ ] Портировать BAML/resources-вьюеры, где они вписываются в `net40`/WinForms.
+
+## 4. Уровень 4 — устойчивость и повреждённые входы
+
+- [x] Baseline PE-карвинг: поиск валидного PE-заголовка в блобе и повторная попытка.
+- [ ] Читать сборки из дампов памяти (искать `MZ`/PE внутри блоба, без PE-заголовка).
+- [ ] Читать сборки с повреждённым metadata root (частичные таблицы, битые RVA).
+- [ ] Fallback на сырой PE/IL-ридер, когда Cecil отказывается открывать файл.
+- [ ] Терпеть отсутствующие ссылки (ленивый резолв, дерево никогда не падает).
+- [ ] Фаззить построитель дерева и писатели усечёнными/битыми сборками.
+- [ ] Сохранять оригинальные байты и показывать их в hex-вьюере.
+
+## 5. Уровень 5 — совместимость и историческая ценность
+
+- [ ] Полная матрица «целевой рантайм × целевой компилятор» с проверкой синтаксиса через
+      `csc.exe` нужной версии (если найден): VS 2002…2022, SharpDevelop 1.x–5.x, MonoDevelop.
+- [ ] Декомпиляция сборок .NET 1.0/1.1 (метаданные v1.0, mscorlib 1.0.3300).
+- [ ] Свой metadata reader для запуска на XP против сборок .NET 5+ (Cecil читает файл, но
+      резолв зависимостей новых TFM требует отдельной логики).
+- [ ] Восстановление `async`/`await`, лямбд и итераторов из state machine-классов.
+- [ ] Восстановление имён из PDB и из атрибутов.
+- [ ] Документировать поведение оригинального CodeReflect и отличия, внесённые ILXP.
+
+## 6. Уровень 6 — сохранение (data hoarding)
+
+- [ ] **Preservation bundle как `.zip`** с манифестом (сейчас папка — добавить упаковку).
+- [ ] **Импорт из дампов памяти**: карвинг уже есть, нужен разбор «сырых» метаданных.
+- [ ] **Проверка воспроизводимости** и «степень сохранности» на сборку.
+- [ ] **Каталог коллекции** (см. уровень 1) + поиск по нему из GUI.
+
+## 7. Уровень 7 — «киллер-фичи»
+
+- [ ] **«Объясни мне этот метод»** (см. уровень 1, там же).
+- [ ] **Аннотации поверх кода** (см. уровень 2).
+- [ ] **Сравнение до/после** (см. уровень 2).
+- [ ] **Генератор тестовых сборок** (см. уровень 1).
+- [ ] **Карта зависимостей** (см. уровень 1).
+- [ ] Пасхалки: Konami-код в About, «дождь» на воде, скрытый трек, режим CRT.
+
+## 8. Долги по качеству и инфраструктура
+
+### Код
+- [~] Переименовать оставшиеся `smethod_N` в `StatementDecompiler` (публичные точки входа
+      уже названы: `WriteVisualBasicBody` / `WriteCSharpBody`).
+- [~] Заменить хелперы `Microsoft.VisualBasic` (`Operators.CompareString`, `ProjectData`,
+      `Conversions`, `Interaction.IIf`, `StaticLocalInitFlag`) на обычный C#.
+- [~] Заменить `ArrayList` на `List<Instruction>`/`List<string>`, убрать лишний `checked`.
+- [ ] Убрать мёртвый код от VB-компилятора (`_003C`/`_0024` имена, недостижимые ветки).
+- [ ] Нормализовать форматирование (табы → пробелы, заголовки файлов), когда имена устоятся.
+- [ ] Улучшить C#/VB писатели: атрибуты, generics, события, конструкторы, экранирование строк.
+- [ ] Локализация UI-строк.
+- [ ] Проверить совместимость с Windows XP (никаких API новее .NET 4.0, никаких DPI-only API).
+- [ ] **Главный дефект декомпилятора**: `StatementDecompiler` неверно строит циклы и
+      `try/catch` (`while (try {)`). Это видно и в предпросмотре, и в `--project`.
+
+### CI / релизы / документация
+- [ ] CI: кэш NuGet/`obj`, матрица по `Configuration`, публикация релиза по тегу
+      (portable zip с exe + pdb + лицензиями).
+- [ ] CI: отдельный job «deobfuscation quality» — обфусцировать ILXP.exe своим обфускатором,
+      почистить, сравнить `--verify` и процент NOP до/после.
+- [ ] Красивый README: иконка/лого сверху, скриншот ниже, короткое описание репозитория.
+- [ ] GitHub releases по крупным изменениям с описанием и артефактами.
