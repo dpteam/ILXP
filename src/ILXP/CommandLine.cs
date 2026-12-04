@@ -81,6 +81,12 @@ namespace ILXP
                         return IlSearchCommand(options);
                     case "explain":
                         return ExplainCommand(options);
+                    case "import-settings":
+                        return ImportSettingsCommand(options);
+                    case "export-settings":
+                        return ExportSettingsCommand(options);
+                    case "import-settings-file":
+                        return ImportSettingsFileCommand(options);
                     case "batch":
                         return BatchCommand(options);
                     case "deps":
@@ -734,6 +740,11 @@ namespace ILXP
                     Console.WriteLine("catalog filtered rows : " + catalogForm.VisibleRowCount);
                 }
                 return catalogForm;
+            }
+
+            if (string.Equals(window, "settings", StringComparison.OrdinalIgnoreCase))
+            {
+                return new UI.SettingsForm();
             }
 
             if (string.Equals(window, "hex", StringComparison.OrdinalIgnoreCase))
@@ -1391,6 +1402,59 @@ namespace ILXP
             return 0;
         }
 
+        private static int ImportSettingsCommand(Options options)
+        {
+            List<string> sources;
+            if (!string.IsNullOrEmpty(options.Input))
+            {
+                sources = new List<string>();
+                sources.Add(options.Input);
+            }
+            else
+            {
+                sources = SettingsMigration.DetectSources();
+            }
+
+            SettingsMigrationReport report = SettingsMigration.Import(
+                AppSettings.Default, options.Apply, sources);
+            Console.Write(report.Format());
+            return 0;
+        }
+
+        /// <summary>Writes every ILXP setting to a portable .ilxp-settings file.</summary>
+        private static int ExportSettingsCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Output))
+            {
+                Console.Error.WriteLine("error: --export-settings <path> is required");
+                return 2;
+            }
+
+            string error;
+            if (!SettingsMigration.TryExport(AppSettings.Default, options.Output, out error))
+            {
+                Console.Error.WriteLine("error: " + error);
+                return 1;
+            }
+            Console.WriteLine("exported settings to " + options.Output);
+            return 0;
+        }
+
+        /// <summary>Imports a portable .ilxp-settings file (dry run unless --apply).</summary>
+        private static int ImportSettingsFileCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Input))
+            {
+                Console.Error.WriteLine("error: --import-settings-file <path> is required");
+                return 2;
+            }
+
+            SettingsMigrationReport report = SettingsMigration.ImportFile(
+                AppSettings.Default, options.Input, options.Apply);
+            Console.Write(report.Format());
+            return 0;
+        }
+
         private static int BatchCommand(Options options)
         {
             if (string.IsNullOrEmpty(options.Input))
@@ -1881,6 +1945,10 @@ namespace ILXP
             Console.WriteLine("  ILXP --catalog <folder> [--output <catalog.tsv>] [--recursive]");
             Console.WriteLine("                                           index every assembly in a folder (collection catalog)");
             Console.WriteLine("  ILXP --catalog-search <catalog.tsv> [--query <text>]");
+            Console.WriteLine("  ILXP --import-settings [<file>] [--apply]");
+            Console.WriteLine("                                           map ILSpy/dnSpy settings into ILXP (dry run by default)");
+            Console.WriteLine("  ILXP --export-settings <file>            write a portable .ilxp-settings file");
+            Console.WriteLine("  ILXP --import-settings-file <file> [--apply]");
             Console.WriteLine("  ILXP --batch <folder> --output <dir> [--language il|cs|vb] [--no-recursive]");
             Console.WriteLine("        [--skip-framework] [--bodies] [--project] [--max <n>] [--stop-on-error]");
             Console.WriteLine("                                           decompile a whole folder tree in one run");
@@ -1904,7 +1972,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --disasm-x86 <file> [--offset <n>] [--length <n>] [--x64]");
             Console.WriteLine("  ILXP --clean <assembly> [--output <assembly>]   run IL cleanup passes");
             Console.WriteLine("  ILXP --music <file.mid|file.txt> [--output <out.mid|out.txt|out.wav>]");
-            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex|catalog|deps|batch] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
+            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex|catalog|deps|batch|settings] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
             Console.WriteLine();
             Console.WriteLine("Decompile options:");
             Console.WriteLine("  --language <il|cs|vb>   output language (default: il)");
@@ -1948,6 +2016,7 @@ namespace ILXP
             public bool SkipFramework { get; private set; }
             public bool ProjectExport { get; private set; }
             public bool StopOnError { get; private set; }
+            public bool Apply { get; private set; }
             public string Dot { get; private set; }
             public int Depth { get; private set; }
             public int TreeDepth { get; private set; }
@@ -2118,6 +2187,25 @@ namespace ILXP
                         case "--catalog-search":
                             options.Command = "catalog-search";
                             options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--import-settings":
+                            options.Command = "import-settings";
+                            if (i + 1 < args.Length &&
+                                !args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                            {
+                                options.Input = Next(args, ref i, argument);
+                            }
+                            break;
+                        case "--export-settings":
+                            options.Command = "export-settings";
+                            options.Output = Next(args, ref i, argument);
+                            break;
+                        case "--import-settings-file":
+                            options.Command = "import-settings-file";
+                            options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--apply":
+                            options.Apply = true;
                             break;
                         case "--batch":
                             options.Command = "batch";

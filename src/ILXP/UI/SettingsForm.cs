@@ -30,6 +30,16 @@ namespace ILXP.UI
         private readonly List<Option> options = new List<Option>();
         private readonly List<Action> pendingApplies = new List<Action>();
 
+        // State of the Import page. The controls are recreated whenever the category is
+        // rendered, so they are reset in RenderCategory.
+        private SettingsMigrationReport lastPreview;
+        private string lastPreviewFile;
+        private List<string> lastPreviewSources;
+        private CheckedListBox importSources;
+        private ListView importRows;
+        private Label importStatus;
+        private Button importApply;
+
         public SettingsForm()
         {
             Text = "Settings";
@@ -102,7 +112,7 @@ namespace ILXP.UI
 
         private static readonly string[] Categories =
         {
-            "General", "Tree", "Output", "Music", "Advanced"
+            "General", "Tree", "Output", "Music", "Advanced", "Import"
         };
 
         // ------------------------------------------------------------------
@@ -188,8 +198,11 @@ namespace ILXP.UI
             AddInfo("Advanced", "Settings file", AppSettings.Default.SettingsPath);
             AddInfo("Advanced", "Log file", DescribeLogFile());
             AddInfo("Advanced", "Import from ILSpy / dnSpy",
-                "Planned: ILSpy keeps its settings in %APPDATA%\\ICSharpCode\\ILSpy.xml and " +
-                "dnSpy in %APPDATA%\\dnSpy\\*.xml; the importer will map matching options.");
+                "Handled by the Import category: it reads ILSpy.xml and the dnSpy *.xml " +
+                "files, previews the mapping and applies only the options ILXP knows.");
+
+            // ---------------- Import ----------------
+            AddImport("Import");
         }
 
         /// <summary>Full path of the log file the logger writes, or a short note when there is none.</summary>
@@ -381,6 +394,20 @@ namespace ILXP.UI
         }
 
         /// <summary>
+        /// Import page: detected ILSpy / dnSpy files, a preview of the mapped rows and the
+        /// portable .ilxp-settings export/import buttons. Apply is enabled only after a
+        /// preview, so a single click can never write an unseen value.
+        /// </summary>
+        private void AddImport(string category)
+        {
+            options.Add(new Option
+            {
+                Category = category,
+                Create = delegate { return CreateImportPanel(); }
+            });
+        }
+
+        /// <summary>
         /// Read-only block that shows where the application stores its files and offers to
         /// open that folder. The paths come from the same resolvers the writers use, so the
         /// block also explains portable mode.
@@ -509,6 +536,319 @@ namespace ILXP.UI
             }
         }
 
+        // ------------------------------------------------------------------
+        // Import page
+        // ------------------------------------------------------------------
+
+        private Panel CreateImportPanel()
+        {
+            Panel container = new Panel { Size = new Size(384, 334) };
+
+            Label title = new Label
+            {
+                Text = "Import settings",
+                Location = new Point(12, 0),
+                Size = new Size(360, 20),
+                Font = new Font(Font, FontStyle.Bold)
+            };
+            container.Controls.Add(title);
+
+            Label description = new Label
+            {
+                Text = "Copy matching options from ILSpy or dnSpy, or move an ILXP settings " +
+                    "file between machines. Nothing is written until Apply.",
+                Location = new Point(12, 22),
+                Size = new Size(360, 34),
+                ForeColor = SystemColors.GrayText
+            };
+            container.Controls.Add(description);
+
+            importSources = new CheckedListBox
+            {
+                Location = new Point(12, 60),
+                Size = new Size(360, 62),
+                CheckOnClick = true,
+                IntegralHeight = false,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            List<string> detected = SettingsMigration.DetectSources();
+            for (int i = 0; i < detected.Count; i++)
+            {
+                importSources.Items.Add(detected[i], true);
+            }
+            container.Controls.Add(importSources);
+
+            Button preview = new Button
+            {
+                Text = "Preview",
+                Location = new Point(12, 128),
+                Size = new Size(80, 26)
+            };
+            preview.Click += delegate { RunImportPreview(); };
+
+            importApply = new Button
+            {
+                Text = "Apply",
+                Location = new Point(98, 128),
+                Size = new Size(80, 26),
+                Enabled = false
+            };
+            importApply.Click += delegate { RunImportApply(); };
+
+            Button export = new Button
+            {
+                Text = "Export settings...",
+                Location = new Point(184, 128),
+                Size = new Size(188, 26)
+            };
+            export.Click += delegate { RunExportSettings(); };
+
+            Button import = new Button
+            {
+                Text = "Import settings...",
+                Location = new Point(12, 160),
+                Size = new Size(170, 26)
+            };
+            import.Click += delegate { RunImportSettingsFile(); };
+
+            container.Controls.Add(preview);
+            container.Controls.Add(importApply);
+            container.Controls.Add(export);
+            container.Controls.Add(import);
+
+            importRows = new ListView
+            {
+                Location = new Point(12, 192),
+                Size = new Size(360, 100),
+                View = View.Details,
+                FullRowSelect = true,
+                GridLines = true,
+                HeaderStyle = ColumnHeaderStyle.Nonclickable,
+                MultiSelect = false,
+                HideSelection = false
+            };
+            importRows.Columns.Add("Source", 56);
+            importRows.Columns.Add("Key", 130);
+            importRows.Columns.Add("Value", 80);
+            importRows.Columns.Add("Mapped to", 90);
+            container.Controls.Add(importRows);
+
+            importStatus = new Label
+            {
+                Text = detected.Count == 0
+                    ? "No ILSpy or dnSpy settings were found."
+                    : "Check the files to read, then press Preview.",
+                Location = new Point(12, 298),
+                Size = new Size(360, 30),
+                ForeColor = SystemColors.GrayText
+            };
+            container.Controls.Add(importStatus);
+
+            return container;
+        }
+
+        /// <summary>Fills the read-only list with a preview of the checked source files.</summary>
+        private void RunImportPreview()
+        {
+            if (importSources == null || importRows == null)
+            {
+                return;
+            }
+
+            List<string> selected = CheckedImportSources();
+            if (selected.Count == 0)
+            {
+                SetImportStatus("No source file is selected.");
+                return;
+            }
+
+            SettingsMigrationReport report = SettingsMigration.Import(AppSettings.Default, false, selected);
+            ShowImportReport(report, null, selected);
+            SetImportStatus("Preview: " + report.Mapped + " mapped, " + report.Skipped +
+                " skipped. Nothing was written.");
+        }
+
+        /// <summary>Applies the values of the last preview after a confirmation.</summary>
+        private void RunImportApply()
+        {
+            if (lastPreview == null)
+            {
+                SetImportStatus("Preview first.");
+                return;
+            }
+
+            if (MessageBox.Show(this, "Apply the mapped settings now?", "Settings",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            SettingsMigrationReport report;
+            if (lastPreviewFile != null)
+            {
+                report = SettingsMigration.ImportFile(AppSettings.Default, lastPreviewFile, true);
+                ShowImportReport(report, lastPreviewFile, null);
+            }
+            else
+            {
+                List<string> selected = lastPreviewSources ?? CheckedImportSources();
+                if (selected.Count == 0)
+                {
+                    SetImportStatus("No source file is selected.");
+                    return;
+                }
+                report = SettingsMigration.Import(AppSettings.Default, true, selected);
+                ShowImportReport(report, null, selected);
+            }
+
+            SetImportStatus("Applied " + report.Applied + " of " + report.Items.Count +
+                " values; " + report.Skipped + " skipped.");
+            lastPreview = null;
+            if (importApply != null)
+            {
+                importApply.Enabled = false;
+            }
+        }
+
+        /// <summary>Exports every ILXP setting to a portable .ilxp-settings file.</summary>
+        private void RunExportSettings()
+        {
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = "Export ILXP settings";
+                dialog.Filter = "ILXP settings (*" + SettingsMigration.FileExtension + ")|*" +
+                    SettingsMigration.FileExtension + "|All files (*.*)|*.*";
+                dialog.FileName = "ILXP" + SettingsMigration.FileExtension;
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                string error;
+                if (SettingsMigration.TryExport(AppSettings.Default, dialog.FileName, out error))
+                {
+                    SetImportStatus("Exported settings to " + dialog.FileName + ".");
+                }
+                else
+                {
+                    SetImportStatus("Export failed: " + error);
+                }
+            }
+        }
+
+        /// <summary>Previews a portable settings file; Apply then imports it.</summary>
+        private void RunImportSettingsFile()
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Import ILXP settings";
+                dialog.Filter = "ILXP settings (*" + SettingsMigration.FileExtension + ")|*" +
+                    SettingsMigration.FileExtension + "|All files (*.*)|*.*";
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                SettingsMigrationReport report =
+                    SettingsMigration.ImportFile(AppSettings.Default, dialog.FileName, false);
+                ShowImportReport(report, dialog.FileName, null);
+                SetImportStatus("Preview: " + report.Mapped + " mapped, " + report.Skipped +
+                    " skipped. Press Apply to write them.");
+            }
+        }
+
+        /// <summary>Replaces the list contents with the rows of a report.</summary>
+        private void ShowImportReport(SettingsMigrationReport report, string file, List<string> sources)
+        {
+            lastPreview = report;
+            lastPreviewFile = file;
+            lastPreviewSources = sources;
+
+            if (importRows != null)
+            {
+                importRows.BeginUpdate();
+                try
+                {
+                    importRows.Items.Clear();
+                    for (int i = 0; i < report.Items.Count; i++)
+                    {
+                        ImportedSetting item = report.Items[i];
+                        ListViewItem row = new ListViewItem(item.Source ?? string.Empty);
+                        row.SubItems.Add(item.Key ?? string.Empty);
+                        row.SubItems.Add(item.Value ?? string.Empty);
+                        row.SubItems.Add(item.MappedTo ?? "(unmapped)");
+                        if (item.MappedTo == null)
+                        {
+                            row.ForeColor = SystemColors.GrayText;
+                        }
+                        importRows.Items.Add(row);
+                    }
+                }
+                finally
+                {
+                    importRows.EndUpdate();
+                }
+            }
+
+            if (importApply != null)
+            {
+                importApply.Enabled = report.Mapped > 0;
+            }
+        }
+
+        private List<string> CheckedImportSources()
+        {
+            List<string> selected = new List<string>();
+            if (importSources == null)
+            {
+                return selected;
+            }
+            for (int i = 0; i < importSources.Items.Count; i++)
+            {
+                if (importSources.GetItemChecked(i))
+                {
+                    string path = importSources.Items[i] as string;
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        selected.Add(path);
+                    }
+                }
+            }
+            return selected;
+        }
+
+        private void SetImportStatus(string text)
+        {
+            if (importStatus != null)
+            {
+                importStatus.Text = text;
+            }
+        }
+
+        /// <summary>Selects a category by name; used by the headless screenshot mode.</summary>
+        internal void SelectCategoryForCapture(string category)
+        {
+            for (int i = 0; i < categories.Items.Count; i++)
+            {
+                if (string.Equals(categories.Items[i] as string, category, StringComparison.OrdinalIgnoreCase))
+                {
+                    categories.SelectedIndex = i;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>Runs the preview on the Import page and returns the number of rows.</summary>
+        internal int PreviewForCapture()
+        {
+            if (importRows == null)
+            {
+                return 0;
+            }
+            RunImportPreview();
+            return importRows.Items.Count;
+        }
+
         /// <summary>Builds a fixed-height container with a title control and a description.</summary>
         private Panel Wrap(Control titleControl, string description)
         {
@@ -539,6 +879,15 @@ namespace ILXP.UI
             {
                 page.Controls.Clear();
                 pendingApplies.Clear();
+
+                // The Import controls belong to the page that is about to be rebuilt.
+                lastPreview = null;
+                lastPreviewFile = null;
+                lastPreviewSources = null;
+                importSources = null;
+                importRows = null;
+                importStatus = null;
+                importApply = null;
 
                 int y = 10;
                 foreach (Option option in options)
