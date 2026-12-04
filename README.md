@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%20XP%E2%80%9311-0078D6" alt="Windows XP to 11">
   <img src="https://img.shields.io/badge/architecture-x86%20%7C%20x64-lightgrey" alt="x86 and x64">
   <img src="https://img.shields.io/badge/output-single%20exe-success" alt="single executable">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="GPLv3"></a>
 </p>
 
 **ILXP is a .NET decompiler, IL analysis workbench and preservation tool.** It opens an assembly,
@@ -434,13 +435,33 @@ names inside `StatementDecompiler`, and its loop / try-catch reconstruction.
 * [ROADMAP.md](ROADMAP.md) – the plan and the full backlog, ordered from easy to hard
 * [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) – findings for the shipped native tools
 * [CHANGELOG.md](CHANGELOG.md) – what changed in each release
+* [NOTICE.md](NOTICE.md) – provenance and third-party licenses
+* [LICENSE](LICENSE) – GNU General Public License v3
 * [PROJECT_STATE.md](PROJECT_STATE.md) – state, conventions, next steps
 * [PROMPT.md](PROMPT.md) – original task statement and rules
 
-## License and provenance
+## License
 
-ILXP is a preservation project. The decompiler engine originates from the old **CodeReflect**
-decompiler by DevExtras; this repository restores, renames and modernises that code. Portions of
-the analysis features are informed by the open-source projects ILSpy, dnSpy, de4dot and
-Unscrambler, which are referenced in `refs/` for study and are not shipped as binaries. See
-[REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) for what came from where.
+ILXP is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License, version 3 or later**, as published by the Free Software
+Foundation. See [LICENSE](LICENSE) for the full text.
+
+It is distributed in the hope that it will be useful, but **without any warranty**; without
+even the implied warranty of merchantability or fitness for a particular purpose.
+
+## Provenance
+
+ILXP is a preservation project, and it is a merger of several codebases with different
+licenses, so the provenance is documented in detail in [NOTICE.md](NOTICE.md).
+
+The short version:
+
+* The decompiler engine originates from the old **CodeReflect** decompiler by DevExtras; this
+  repository restores, renames and modernises that code.
+* **GPLv3** sources — de4dot, dnSpy and the AssemblyData service — are the main source of
+  analysis features (deobfuscation plug-ins, hex/metadata views, the ILSpy pipeline).
+* **MIT** sources — Mono.Cecil, AsmResolver, ILSpy, dnlib — are compatible with GPLv3 in one
+  direction, which is the direction that matters here: MIT code may be merged into this work,
+  and Mono.Cecil is in fact compiled into `ILXP.exe`.
+* **Unscrambler** publishes no license, so its passes were re-implemented from behaviour, not
+  copied. See [NOTICE.md](NOTICE.md) for the exact list.
