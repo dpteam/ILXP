@@ -81,6 +81,8 @@ namespace ILXP
                         return IlSearchCommand(options);
                     case "explain":
                         return ExplainCommand(options);
+                    case "batch":
+                        return BatchCommand(options);
                     case "deps":
                         return DependencyCommand(options);
                     case "health":
@@ -676,6 +678,15 @@ namespace ILXP
                 // Fill the report so the capture shows a real dry run, not the empty box.
                 clean.RunDryForCapture();
                 return clean;
+            }
+
+            if (string.Equals(window, "batch", StringComparison.OrdinalIgnoreCase))
+            {
+                UI.BatchForm batch = new UI.BatchForm();
+                batch.SourceFolder = string.IsNullOrEmpty(options.Input)
+                    ? Environment.CurrentDirectory
+                    : options.Input;
+                return batch;
             }
 
             if (string.Equals(window, "deps", StringComparison.OrdinalIgnoreCase))
@@ -1380,6 +1391,107 @@ namespace ILXP
             return 0;
         }
 
+        private static int BatchCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Input))
+            {
+                Console.Error.WriteLine("error: --batch requires a folder");
+                return 2;
+            }
+
+            // Validate before printing the header, so a typo in --language fails cleanly.
+            string language;
+            try
+            {
+                language = BatchDecompiler.ResolveLanguage(options.Language);
+            }
+            catch (ArgumentException ex)
+            {
+                Console.Error.WriteLine("error: " + ex.Message);
+                return 2;
+            }
+
+            BatchOptions batch = new BatchOptions();
+            batch.SourceFolder = options.Input;
+            batch.OutputFolder = options.Output;
+            batch.Language = language;
+            batch.Recursive = !options.NoRecursive;
+            batch.SkipFramework = options.SkipFramework;
+            batch.Bodies = options.Bodies;
+            batch.ProjectExport = options.ProjectExport;
+            batch.ContinueOnError = !options.StopOnError;
+            batch.MaxAssemblies = options.MaxResults;
+
+            string source = Path.GetFullPath(batch.SourceFolder);
+            string output = string.IsNullOrEmpty(batch.OutputFolder)
+                ? Path.Combine(source, "ilxp-batch-" + batch.Language)
+                : Path.GetFullPath(batch.OutputFolder);
+
+            Console.WriteLine("batch    : " + source);
+            Console.WriteLine("output   : " + output);
+            Console.WriteLine("language : " + batch.Language);
+            Console.WriteLine();
+
+            BatchReport report = BatchDecompiler.Run(batch, delegate(BatchItem item)
+            {
+                PrintBatchItem(item, source);
+            });
+
+            Console.WriteLine();
+            Console.Write(report.Format());
+
+            BatchDecompiler.WriteIndex(report, batch);
+            Console.WriteLine("index    : " + Path.Combine(output, "index.md"));
+
+            if (report.Failed > 0 && !batch.ContinueOnError)
+            {
+                return 1;
+            }
+            return 0;
+        }
+
+        /// <summary>Prints one batch line: <c>ok  Foo.dll  12 types  240 ms</c>.</summary>
+        private static void PrintBatchItem(BatchItem item, string sourceRoot)
+        {
+            if (item == null)
+            {
+                return;
+            }
+
+            string name = item.SourcePath;
+            try
+            {
+                string root = sourceRoot.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+                    ? sourceRoot
+                    : sourceRoot + Path.DirectorySeparatorChar;
+                if (name.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                {
+                    name = name.Substring(root.Length);
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            if (name.Length > 44)
+            {
+                name = "..." + name.Substring(name.Length - 41);
+            }
+
+            if (item.Success)
+            {
+                Console.WriteLine(item.StatusText.PadRight(4) + "  " + name.PadRight(44) + " " +
+                    item.Types.ToString(CultureInfo.InvariantCulture).PadLeft(5) + " types  " +
+                    item.Methods.ToString(CultureInfo.InvariantCulture).PadLeft(6) + " methods  " +
+                    item.Milliseconds.ToString(CultureInfo.InvariantCulture).PadLeft(6) + " ms");
+            }
+            else
+            {
+                Console.WriteLine(item.StatusText.PadRight(4) + "  " + name.PadRight(44) + " " +
+                    (item.Error ?? "unknown"));
+            }
+        }
+
         private static int DependencyCommand(Options options)
         {
             if (string.IsNullOrEmpty(options.Input))
@@ -1769,6 +1881,9 @@ namespace ILXP
             Console.WriteLine("  ILXP --catalog <folder> [--output <catalog.tsv>] [--recursive]");
             Console.WriteLine("                                           index every assembly in a folder (collection catalog)");
             Console.WriteLine("  ILXP --catalog-search <catalog.tsv> [--query <text>]");
+            Console.WriteLine("  ILXP --batch <folder> --output <dir> [--language il|cs|vb] [--no-recursive]");
+            Console.WriteLine("        [--skip-framework] [--bodies] [--project] [--max <n>] [--stop-on-error]");
+            Console.WriteLine("                                           decompile a whole folder tree in one run");
             Console.WriteLine("  ILXP --deps <assembly> [--depth <n>] [--dot <out.dot>] [--max <n>] [--deep] [--query <name>]");
             Console.WriteLine("                                           assembly dependency graph, missing references highlighted");
             Console.WriteLine("  ILXP --timeline <folder> [--name <asm>] [--all]");
@@ -1789,7 +1904,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --disasm-x86 <file> [--offset <n>] [--length <n>] [--x64]");
             Console.WriteLine("  ILXP --clean <assembly> [--output <assembly>]   run IL cleanup passes");
             Console.WriteLine("  ILXP --music <file.mid|file.txt> [--output <out.mid|out.txt|out.wav>]");
-            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex|catalog|deps] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
+            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex|catalog|deps|batch] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
             Console.WriteLine();
             Console.WriteLine("Decompile options:");
             Console.WriteLine("  --language <il|cs|vb>   output language (default: il)");
@@ -1829,6 +1944,10 @@ namespace ILXP
             public string Name { get; private set; }
             public bool All { get; private set; }
             public bool Recursive { get; private set; }
+            public bool NoRecursive { get; private set; }
+            public bool SkipFramework { get; private set; }
+            public bool ProjectExport { get; private set; }
+            public bool StopOnError { get; private set; }
             public string Dot { get; private set; }
             public int Depth { get; private set; }
             public int TreeDepth { get; private set; }
@@ -1999,6 +2118,25 @@ namespace ILXP
                         case "--catalog-search":
                             options.Command = "catalog-search";
                             options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--batch":
+                            options.Command = "batch";
+                            options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--batch-project":
+                            options.ProjectExport = true;
+                            break;
+                        case "--no-recursive":
+                            options.NoRecursive = true;
+                            break;
+                        case "--skip-framework":
+                            options.SkipFramework = true;
+                            break;
+                        case "--continue-on-error":
+                            options.StopOnError = false;
+                            break;
+                        case "--stop-on-error":
+                            options.StopOnError = true;
                             break;
                         case "--deps":
                             options.Command = "deps";

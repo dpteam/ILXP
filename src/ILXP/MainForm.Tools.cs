@@ -145,6 +145,45 @@ namespace ILXP
             }
         }
 
+        // ------------------------------------------------------------------
+        // Batch decompile
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Opens the batch dialog, pre-filled with the folder of the selected assembly
+        /// (or the current directory when nothing is loaded).
+        /// </summary>
+        private void OnBatchDecompile(object sender, EventArgs e)
+        {
+            string folder = Environment.CurrentDirectory;
+
+            TreeNode node = treeView.SelectedNode;
+            while (node != null && node.Parent != null)
+            {
+                node = node.Parent;
+            }
+
+            AssemblyItem item = node == null ? null : node.Tag as AssemblyItem;
+            if (item != null && !string.IsNullOrEmpty(item.FilePath))
+            {
+                folder = Path.GetDirectoryName(item.FilePath);
+            }
+
+            try
+            {
+                using (BatchForm form = new BatchForm())
+                {
+                    form.SourceFolder = folder;
+                    form.ShowDialog(this);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Unable to open the batch dialog.", ex);
+                MessageBox.Show(this, ex.Message, "Batch decompile", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         /// <summary>
         /// Opens the dependency map of the selected assembly: the reference graph with missing
         /// assemblies highlighted, plus a DOT export.

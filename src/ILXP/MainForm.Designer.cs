@@ -25,6 +25,7 @@ namespace ILXP
         private ToolStripMenuItem healthMenuItem;
         private ToolStripMenuItem explainMenuItem;
         private ToolStripMenuItem cleanAssemblyEditMenuItem;
+        private ToolStripMenuItem batchMenuItem;
         private ToolStripMenuItem catalogMenuItem;
         private ToolStripMenuItem compareMenuItem;
         private ToolStripMenuItem callGraphMenuItem;
@@ -96,6 +97,7 @@ namespace ILXP
             this.healthMenuItem = new ToolStripMenuItem();
             this.explainMenuItem = new ToolStripMenuItem();
             this.cleanAssemblyEditMenuItem = new ToolStripMenuItem();
+            this.batchMenuItem = new ToolStripMenuItem();
             this.catalogMenuItem = new ToolStripMenuItem();
             this.compareMenuItem = new ToolStripMenuItem();
             this.callGraphMenuItem = new ToolStripMenuItem();
@@ -177,6 +179,7 @@ namespace ILXP
                 this.compareMenuItem,
                 this.bundleMenuItem,
                 this.projectMenuItem,
+                this.batchMenuItem,
                 this.catalogMenuItem,
                 this.fileSeparator,
                 this.exitMenuItem
@@ -321,6 +324,11 @@ namespace ILXP
             this.catalogMenuItem.Size = new Size(155, 22);
             this.catalogMenuItem.Text = "Collection &catalog...";
             this.catalogMenuItem.Click += this.OnCollectionCatalog;
+
+            this.batchMenuItem.Name = "MenuItemFileBatch";
+            this.batchMenuItem.Size = new Size(155, 22);
+            this.batchMenuItem.Text = "&Batch decompile folder...";
+            this.batchMenuItem.Click += this.OnBatchDecompile;
 
             this.cleanAssemblyEditMenuItem.Name = "MenuItemEditClean";
             this.cleanAssemblyEditMenuItem.Size = new Size(160, 22);
