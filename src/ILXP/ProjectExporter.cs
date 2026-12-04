@@ -206,8 +206,11 @@ namespace ILXP
 
         private static string WrapInNamespace(string namespaceName, string typeText, ExporterContext context)
         {
+            bool visualBasic = context.Extension == ".vb";
+            string comment = visualBasic ? "' " : "// ";
+
             StringBuilder text = new StringBuilder();
-            text.AppendLine("// Decompiled by ILXP from " + context.Assembly.Name.Name +
+            text.AppendLine(comment + "Decompiled by ILXP from " + context.Assembly.Name.Name +
                             ". Starting point for patching, not a guaranteed rebuild.");
             text.AppendLine();
 
@@ -217,6 +220,18 @@ namespace ILXP
                 {
                     AppendIndented(text, line, string.Empty);
                 }
+                return text.ToString();
+            }
+
+            if (visualBasic)
+            {
+                // VB closes a namespace with "End Namespace" instead of a brace.
+                text.Append("Namespace ").AppendLine(namespaceName);
+                foreach (string line in typeText.TrimEnd().Split('\n'))
+                {
+                    AppendIndented(text, line, "    ");
+                }
+                text.AppendLine("End Namespace");
                 return text.ToString();
             }
 

@@ -2080,7 +2080,7 @@ namespace ILXP
 
             public static Options Parse(string[] args)
             {
-                Options options = new Options { Language = "il", MusicVolume = 0.55f, IgnoreCase = true };
+                Options options = new Options { Language = "il", MusicVolume = 0.55f, IgnoreCase = true, Seed = 1 };
 
                 for (int i = 0; i < args.Length; i++)
                 {
@@ -2104,8 +2104,22 @@ namespace ILXP
                             options.Input = Next(args, ref i, argument);
                             break;
                         case "--project":
-                            options.Command = "project";
-                            options.Input = Next(args, ref i, argument);
+                            // "--project <assembly>" exports one assembly; the bare flag (as in
+                            // "--batch ... --project") asks for a csproj/vbproj tree per assembly.
+                            // Look ahead instead of assuming an argument, so the flag works in
+                            // any position on the command line.
+                            {
+                                string next = i + 1 < args.Length ? args[i + 1] : null;
+                                if (next != null && !next.StartsWith("-", StringComparison.Ordinal))
+                                {
+                                    options.Command = "project";
+                                    options.Input = Next(args, ref i, argument);
+                                }
+                                else
+                                {
+                                    options.ProjectExport = true;
+                                }
+                            }
                             break;
                         case "--resources":
                             options.Command = "resources";

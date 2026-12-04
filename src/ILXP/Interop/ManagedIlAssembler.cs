@@ -1215,6 +1215,22 @@ namespace ILXP.Interop
             }
         }
 
+        /// <summary>
+        /// Drops a trailing "{ ... }" body from a type operand. A one-line declaration puts
+        /// the body on the same line as "extends", and the body must not become part of the
+        /// type name.
+        /// </summary>
+        private static string TrimTypeBody(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+
+            int brace = text.IndexOf('{');
+            return brace < 0 ? text.Trim() : text.Substring(0, brace).Trim();
+        }
+
         private static TypeDefinition CreateType(AssemblyDefinition assembly, string line)
         {
             string rest = line.Substring(".class".Length).Trim();
@@ -1243,6 +1259,13 @@ namespace ILXP.Interop
                     extends = extends.Substring(0, implementsIndex).Trim();
                 }
             }
+
+            // A one-line declaration puts the body on the same line:
+            //   .class public auto ansi 'Sample' extends [mscorlib]System.Object { }
+            // Without this the base type name would literally end with " { }" and every
+            // writer would then print "class Sample:System.Object { }".
+            extends = TrimTypeBody(extends);
+            interfaces = TrimTypeBody(interfaces);
 
             // Keyword checks must only look at the header, never at the quoted type name
             // (a class called 'IInterface' must not become an interface).
@@ -4445,7 +4468,8 @@ namespace ILXP.Interop
             {
                 return null;
             }
-            if (text.StartsWith("'", StringComparison.Ordinal))
+            if (text.StartsWith("'", StringComparison.Ordinal) ||
+                text.StartsWith("\"", StringComparison.Ordinal))
             {
                 return Unquote(text);
             }
@@ -4480,7 +4504,9 @@ namespace ILXP.Interop
 
         private static string Unquote(string text)
         {
-            if (text.Length >= 2 && text[0] == '\'' && text[text.Length - 1] == '\'')
+            if (text.Length >= 2 &&
+                ((text[0] == '\'' && text[text.Length - 1] == '\'') ||
+                 (text[0] == '"' && text[text.Length - 1] == '"')))
             {
                 text = text.Substring(1, text.Length - 2);
             }
@@ -4501,7 +4527,7 @@ namespace ILXP.Interop
                 }
 
                 char next = text[i + 1];
-                if (next == '\'' || next == '\\')
+                if (next == '\'' || next == '"' || next == '\\')
                 {
                     result.Append(next);
                     i++;

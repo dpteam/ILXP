@@ -32,6 +32,7 @@ namespace ILXP
         private ToolStripMenuItem dependencyMapMenuItem;
         private ToolStripMenuItem timelineMenuItem;
         private ToolStripMenuItem bundleMenuItem;
+        private ToolStripMenuItem fixtureMenuItem;
         private ToolStripMenuItem projectMenuItem;
         private ToolStripMenuItem findMenuItem;
         private ToolStripMenuItem copyMenuItem;
@@ -104,6 +105,7 @@ namespace ILXP
             this.dependencyMapMenuItem = new ToolStripMenuItem();
             this.timelineMenuItem = new ToolStripMenuItem();
             this.bundleMenuItem = new ToolStripMenuItem();
+            this.fixtureMenuItem = new ToolStripMenuItem();
             this.projectMenuItem = new ToolStripMenuItem();
             this.findMenuItem = new ToolStripMenuItem();
             this.copyMenuItem = new ToolStripMenuItem();
@@ -178,6 +180,7 @@ namespace ILXP
                 this.cleanAssemblyMenuItem,
                 this.compareMenuItem,
                 this.bundleMenuItem,
+                this.fixtureMenuItem,
                 this.projectMenuItem,
                 this.batchMenuItem,
                 this.catalogMenuItem,
@@ -329,6 +332,11 @@ namespace ILXP
             this.batchMenuItem.Size = new Size(155, 22);
             this.batchMenuItem.Text = "&Batch decompile folder...";
             this.batchMenuItem.Click += this.OnBatchDecompile;
+
+            this.fixtureMenuItem.Name = "MenuItemFileFixture";
+            this.fixtureMenuItem.Size = new Size(155, 22);
+            this.fixtureMenuItem.Text = "Generate test &fixture...";
+            this.fixtureMenuItem.Click += this.OnGenerateFixture;
 
             this.cleanAssemblyEditMenuItem.Name = "MenuItemEditClean";
             this.cleanAssemblyEditMenuItem.Size = new Size(160, 22);

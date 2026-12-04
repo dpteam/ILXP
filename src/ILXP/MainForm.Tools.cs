@@ -145,6 +145,50 @@ namespace ILXP
             }
         }
 
+        /// <summary>
+        /// Writes a generated fixture assembly to a path chosen by the user. The same engine
+        /// backs <c>--gen-fixture</c>, so the GUI and the command line stay in sync.
+        /// </summary>
+        private void OnGenerateFixture(object sender, EventArgs e)
+        {
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = "Generate test fixture";
+                dialog.Filter = "Assembly (*.dll)|*.dll";
+                dialog.FileName = "Fixture.dll";
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                Cursor previous = Cursor;
+                Cursor = Cursors.WaitCursor;
+                try
+                {
+                    FixtureOptions options = new FixtureOptions();
+                    options.AssemblyName = Path.GetFileNameWithoutExtension(dialog.FileName);
+                    string path = TestAssemblyGenerator.Generate(options, dialog.FileName);
+                    List<string> members = TestAssemblyGenerator.ExpectedMembers(options);
+
+                    MessageBox.Show(this,
+                        "Fixture written to:" + Environment.NewLine + path +
+                        Environment.NewLine + Environment.NewLine +
+                        members.Count + " expected members.",
+                        AppInfo.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Unable to generate a test fixture.", ex);
+                    MessageBox.Show(this, ex.Message, "Generate test fixture",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                finally
+                {
+                    Cursor = previous;
+                }
+            }
+        }
+
         // ------------------------------------------------------------------
         // Batch decompile
         // ------------------------------------------------------------------

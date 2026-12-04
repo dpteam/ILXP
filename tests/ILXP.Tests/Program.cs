@@ -104,6 +104,7 @@ namespace ILXP.Tests
                 TestRebuiltToolRuns();
                 TestBodyDiff();
                 TestProjectExport();
+                TestOneLineClassDeclaration();
                 TestCodePreview();
                 TestAssemblyIdentityRoundTrip();
                 TestVersionTimeline();
@@ -759,6 +760,51 @@ namespace ILXP.Tests
             Check("portable.txt is honoured", marked.ExitCode == 0, marked.ToString());
             Check("marker also keeps the log local",
                 File.Exists(Path.Combine(folder, "logs", "ILXP.log")), "no log in the portable folder");
+        }
+
+        private static void TestOneLineClassDeclaration()
+        {
+            Section("One-line .class declaration (identity, base type, VB output)");
+
+            // A hand-written IL file may put the whole class on one line. The assembler used
+            // to keep " { }" as part of the base type name, which then leaked into the
+            // generated C# and VB ("Inherits System.Object { }"), and it ignored .ver when
+            // the directive shared a line with the closing brace.
+            string folder = Path.Combine(workspace, "oneline");
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+            Directory.CreateDirectory(folder);
+
+            string il = Path.Combine(folder, "one.il");
+            File.WriteAllText(il,
+                ".assembly extern mscorlib { }\r\n" +
+                ".assembly 'OneLine' { .ver 1:2:3:4 }\r\n" +
+                ".class public auto ansi 'Sample' extends [mscorlib]System.Object { }\r\n");
+
+            string assembly = Path.Combine(folder, "OneLine.dll");
+            Check("one-line assembly builds", RunIlxp("--ilasm", il, "--output", assembly).ExitCode == 0,
+                "build failed");
+
+            CommandResult health = RunIlxp("--health", assembly);
+            Check("one-line version survives", health.Output.Contains("Version=1.2.3.4"), health.Output);
+
+            string csFolder = Path.Combine(folder, "cs");
+            Check("one-line decompiles to C#",
+                RunIlxp("--decompile", assembly, "--language", "cs", "--output", csFolder).ExitCode == 0,
+                "decompile failed");
+            string csFile = Directory.GetFiles(csFolder, "*.cs", SearchOption.AllDirectories)[0];
+            string csText = File.ReadAllText(csFile);
+            Check("base type has no body marker", !csText.Contains("{ }"), csText);
+
+            string vbFolder = Path.Combine(folder, "vb");
+            Check("one-line decompiles to VB",
+                RunIlxp("--decompile", assembly, "--language", "vb", "--output", vbFolder).ExitCode == 0,
+                "decompile failed");
+            string vbFile = Directory.GetFiles(vbFolder, "*.vb", SearchOption.AllDirectories)[0];
+            string vbText = File.ReadAllText(vbFile);
+            Check("VB has no stray braces", !vbText.Contains("{") && !vbText.Contains("}"), vbText);
         }
 
         private static void TestProjectExport()

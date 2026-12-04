@@ -1170,7 +1170,7 @@ namespace ILXP.Interop
             }
             if (value is string)
             {
-                return Quote((string)value);
+                return StringLiteral((string)value);
             }
             if (value is bool)
             {
@@ -1181,6 +1181,43 @@ namespace ILXP.Interop
                 return ((int)(char)value).ToString(CultureInfo.InvariantCulture);
             }
             return Convert.ToString(value, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// ILAsm string literal. Identifiers are single-quoted (<see cref="Quote"/>), but a
+        /// constant value has to be double-quoted: ilasm.exe rejects
+        /// <c>.field static literal string Version = '4.0.0.0'</c> with a syntax error.
+        /// </summary>
+        internal static string StringLiteral(string value)
+        {
+            if (value == null)
+            {
+                return "nullref";
+            }
+
+            StringBuilder text = new StringBuilder(value.Length + 2);
+            text.Append('"');
+            foreach (char c in value)
+            {
+                if (c == '"')
+                {
+                    text.Append("\\\"");
+                }
+                else if (c == '\\')
+                {
+                    text.Append("\\\\");
+                }
+                else if (c < 32)
+                {
+                    text.Append("\\0").Append(((int)c).ToString("x2"));
+                }
+                else
+                {
+                    text.Append(c);
+                }
+            }
+            text.Append('"');
+            return text.ToString();
         }
 
         internal static string Quote(string value)
