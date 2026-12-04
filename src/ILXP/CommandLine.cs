@@ -87,6 +87,8 @@ namespace ILXP
                         return ExportSettingsCommand(options);
                     case "import-settings-file":
                         return ImportSettingsFileCommand(options);
+                    case "gen-fixture":
+                        return GenerateFixture(options);
                     case "batch":
                         return BatchCommand(options);
                     case "deps":
@@ -994,6 +996,50 @@ namespace ILXP
             Console.WriteLine("assembly      : " + assembly.Name.FullName);
             Console.Write(report.Format(options.MaxResults > 0 ? options.MaxResults : 20));
             return report.InvalidBodies == 0 ? 0 : 1;
+        }
+
+        private static int GenerateFixture(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Output))
+            {
+                Console.Error.WriteLine(
+                    "error: --gen-fixture <output> [--features <list|All>] [--namespace <ns>] [--seed <n>] [--keep-il]");
+                return 2;
+            }
+
+            FixtureOptions fixture = new FixtureOptions();
+            fixture.AssemblyName = Path.GetFileNameWithoutExtension(options.Output);
+            fixture.Namespace = string.IsNullOrEmpty(options.Namespace) ? "Fixture" : options.Namespace;
+            fixture.Seed = options.Seed;
+            fixture.Features = string.IsNullOrEmpty(options.FeatureList)
+                ? FixtureFeatures.All
+                : TestAssemblyGenerator.ParseFeatures(options.FeatureList);
+
+            string path = TestAssemblyGenerator.Generate(fixture, options.Output);
+            List<string> members = TestAssemblyGenerator.ExpectedMembers(fixture);
+
+            Console.WriteLine("fixture  : " + path);
+            Console.WriteLine("features : " + TestAssemblyGenerator.FeaturesText(fixture.Features));
+            Console.WriteLine("members  : " + members.Count.ToString(CultureInfo.InvariantCulture));
+            Console.WriteLine("manifest : " + TestAssemblyGenerator.ManifestPath(path));
+
+            if (options.VerboseOutput)
+            {
+                Console.WriteLine("expected members:");
+                foreach (string member in members)
+                {
+                    Console.WriteLine("  " + member);
+                }
+            }
+
+            if (options.KeepIl)
+            {
+                string ilPath = Path.ChangeExtension(path, ".il");
+                File.WriteAllText(ilPath, TestAssemblyGenerator.GenerateIl(fixture), new UTF8Encoding(false));
+                Console.WriteLine("il       : " + ilPath);
+            }
+
+            return 0;
         }
 
         /// <summary>Call graph: fan-in/fan-out, orphans and recursion cycles.</summary>
@@ -1945,6 +1991,8 @@ namespace ILXP
             Console.WriteLine("  ILXP --catalog <folder> [--output <catalog.tsv>] [--recursive]");
             Console.WriteLine("                                           index every assembly in a folder (collection catalog)");
             Console.WriteLine("  ILXP --catalog-search <catalog.tsv> [--query <text>]");
+            Console.WriteLine("  ILXP --gen-fixture <out.dll> [--features <list|All>] [--namespace <ns>] [--seed <n>] [--keep-il]");
+            Console.WriteLine("                                           build a test assembly with chosen constructs");
             Console.WriteLine("  ILXP --import-settings [<file>] [--apply]");
             Console.WriteLine("                                           map ILSpy/dnSpy settings into ILXP (dry run by default)");
             Console.WriteLine("  ILXP --export-settings <file>            write a portable .ilxp-settings file");
@@ -2017,6 +2065,10 @@ namespace ILXP
             public bool ProjectExport { get; private set; }
             public bool StopOnError { get; private set; }
             public bool Apply { get; private set; }
+            public string FeatureList { get; private set; }
+            public string Namespace { get; private set; }
+            public int Seed { get; private set; }
+            public bool KeepIl { get; private set; }
             public string Dot { get; private set; }
             public int Depth { get; private set; }
             public int TreeDepth { get; private set; }
@@ -2203,6 +2255,22 @@ namespace ILXP
                         case "--import-settings-file":
                             options.Command = "import-settings-file";
                             options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--gen-fixture":
+                            options.Command = "gen-fixture";
+                            options.Output = Next(args, ref i, argument);
+                            break;
+                        case "--features":
+                            options.FeatureList = Next(args, ref i, argument);
+                            break;
+                        case "--namespace":
+                            options.Namespace = Next(args, ref i, argument);
+                            break;
+                        case "--seed":
+                            options.Seed = int.Parse(Next(args, ref i, argument), CultureInfo.InvariantCulture);
+                            break;
+                        case "--keep-il":
+                            options.KeepIl = true;
                             break;
                         case "--apply":
                             options.Apply = true;
