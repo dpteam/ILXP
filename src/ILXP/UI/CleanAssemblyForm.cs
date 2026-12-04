@@ -84,6 +84,27 @@ namespace ILXP.UI
                 Aggressive = false
             });
 
+            entries.Add("hide-calls remover", new Entry
+            {
+                Description = "Turns trivial proxy methods (a straight argument forwarder) into direct " +
+                              "calls and drops the proxy when nothing else uses it.",
+                Aggressive = false
+            });
+
+            entries.Add("interface-loop remover", new Entry
+            {
+                Description = "Collapses an interface indirection that resolves back to the same method; " +
+                              "the helper interface is removed only when it is provably unused.",
+                Aggressive = false
+            });
+
+            entries.Add("locals-to-fields remover", new Entry
+            {
+                Description = "Turns obfuscator static fields that are only used as locals back into real " +
+                              "locals; fields shared by several methods are left alone.",
+                Aggressive = false
+            });
+
             return entries;
         }
 

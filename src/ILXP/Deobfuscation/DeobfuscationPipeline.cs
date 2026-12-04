@@ -45,6 +45,11 @@ namespace ILXP.Deobfuscation
                 new CalliReplacePass(),
                 new ConvertToIntReplacePass(),
                 new DoubleParseReplacePass(),
+                // Proxy and indirection removal: they rewrite calls, so they run after the
+                // folding passes have made their own call sites direct.
+                new HideCallsRemoverPass(),
+                new InterfaceLoopRemoverPass(),
+                new LocalsToFieldRemoverPass(),
                 // Always last: it cleans up the NOPs every other pass leaves behind.
                 new NopRemoverPass()
             };
