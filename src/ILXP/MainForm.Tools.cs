@@ -109,6 +109,43 @@ namespace ILXP
         }
 
         // ------------------------------------------------------------------
+        // Version timeline
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Opens the timeline for the folder of the selected assembly (or the current
+        /// directory when nothing is loaded), pre-filtered to that assembly's name.
+        /// </summary>
+        private void OnVersionTimeline(object sender, EventArgs e)
+        {
+            string folder = Environment.CurrentDirectory;
+            string assemblyName = null;
+
+            TreeNode node = treeView.SelectedNode;
+            while (node != null && node.Parent != null)
+            {
+                node = node.Parent;
+            }
+
+            AssemblyItem item = node == null ? null : node.Tag as AssemblyItem;
+            if (item != null && !string.IsNullOrEmpty(item.FilePath))
+            {
+                folder = Path.GetDirectoryName(item.FilePath);
+                assemblyName = item.Assembly.Name.Name;
+            }
+
+            try
+            {
+                TimelineForm.ShowFor(this, folder, assemblyName);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Unable to open the version timeline.", ex);
+                MessageBox.Show(this, ex.Message, "Version timeline", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        // ------------------------------------------------------------------
         // Compare two assemblies
         // ------------------------------------------------------------------
 

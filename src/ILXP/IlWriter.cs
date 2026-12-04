@@ -29,7 +29,7 @@ namespace ILXP
     		stringBuilder.AppendLine();
     		stringBuilder.AppendLine("<<b>>.assembly<<>> " + LanguageWriter.GetReferenceKey(gclass0_0) + gclass0_0.Assembly.Name.Name + "<<>>");
     		stringBuilder.AppendLine("{");
-    		stringBuilder.AppendLine("    <<b>>.ver<<>> " + $"{gclass0_0.Assembly.Name.Version.Major}:{gclass0_0.Assembly.Name.Version.MajorRevision}:{gclass0_0.Assembly.Name.Version.Minor}:{gclass0_0.Assembly.Name.Version.MinorRevision}");
+    		stringBuilder.AppendLine("    <<b>>.ver<<>> " + gclass0_0.Assembly.Name.Version.Major + ":" + gclass0_0.Assembly.Name.Version.Minor + ":" + Math.Max(0, gclass0_0.Assembly.Name.Version.Build) + ":" + Math.Max(0, gclass0_0.Assembly.Name.Version.Revision));
     		stringBuilder.AppendLine(Conversions.ToString(Operators.ConcatenateObject("    <<b>>.hash algorithm<<>> 0x" + Convert.ToString(checked((int)gclass0_0.Assembly.Name.HashAlgorithm), 16), Interaction.IIf(gclass0_0.Assembly.Name.HashAlgorithm == AssemblyHashAlgorithm.SHA1, " <<g>>// SHA1<<>>", ""))));
     		WriteCustomAttributes(stringBuilder, gclass0_0.Assembly.CustomAttributes);
     		stringBuilder.Append("}");

@@ -15,6 +15,7 @@ namespace ILXP
     public sealed class AboutForm : Form
     {
         private readonly WaterLogo waterLogo;
+        private readonly PianoRoll pianoRoll;
         private readonly Label productLabel;
         private readonly Label versionLabel;
         private readonly Label infoLabel;
@@ -42,6 +43,7 @@ namespace ILXP
             waterLogo.AddDrop(waterLogo.Width * 2 / 3, waterLogo.Height / 3, 22);
             waterLogo.AddDrop(waterLogo.Width / 2, waterLogo.Height * 2 / 3, 26);
             waterLogo.Advance(14);
+            pianoRoll.SimulateForCapture(2.5);
         }
 
         public AboutForm()
@@ -53,7 +55,7 @@ namespace ILXP
             ShowIcon = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(540, 384);
+            ClientSize = new Size(540, 470);
             BackColor = SystemColors.Window;
             KeyPreview = true;
 
@@ -66,9 +68,15 @@ namespace ILXP
             };
             waterLogo.MouseEnter += delegate { toolTip.SetToolTip(waterLogo, "Click the water..."); };
 
+            pianoRoll = new PianoRoll
+            {
+                Location = new Point(0, 150),
+                Size = new Size(540, 96)
+            };
+
             productLabel = new Label
             {
-                Location = new Point(16, 160),
+                Location = new Point(16, 256),
                 AutoSize = true,
                 Font = new Font("Segoe UI", 14f, FontStyle.Bold),
                 Text = AppInfo.ProductName
@@ -76,7 +84,7 @@ namespace ILXP
 
             versionLabel = new Label
             {
-                Location = new Point(20, 190),
+                Location = new Point(20, 286),
                 AutoSize = true,
                 ForeColor = SystemColors.GrayText,
                 Text = "Version " + AppInfo.VersionText + "  \u00B7  " + AppInfo.Description
@@ -84,14 +92,14 @@ namespace ILXP
 
             infoLabel = new Label
             {
-                Location = new Point(16, 216),
+                Location = new Point(16, 312),
                 Size = new Size(508, 34),
                 Text = "Warning: This computer program is protected by copyright law and international treaties."
             };
 
             copyrightLabel = new Label
             {
-                Location = new Point(16, 254),
+                Location = new Point(16, 350),
                 Size = new Size(508, 18),
                 ForeColor = SystemColors.GrayText,
                 Text = AppInfo.Copyright
@@ -99,16 +107,16 @@ namespace ILXP
 
             hintLabel = new Label
             {
-                Location = new Point(16, 276),
+                Location = new Point(16, 372),
                 AutoSize = true,
                 Font = new Font("Segoe UI", 8f, FontStyle.Italic),
                 ForeColor = SystemColors.GrayText,
-                Text = "Tip: the logo is water. Try clicking it."
+                Text = "Tip: the logo is water. The strip beneath it is the tune, live."
             };
 
             musicButton = new Button
             {
-                Location = new Point(16, 306),
+                Location = new Point(16, 402),
                 Size = new Size(96, 26),
                 FlatStyle = FlatStyle.System,
                 Text = "Music"
@@ -117,7 +125,7 @@ namespace ILXP
 
             trackCombo = new ComboBox
             {
-                Location = new Point(118, 307),
+                Location = new Point(118, 403),
                 Size = new Size(248, 24),
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
@@ -125,7 +133,7 @@ namespace ILXP
 
             anotherMusicButton = new Button
             {
-                Location = new Point(372, 306),
+                Location = new Point(372, 402),
                 Size = new Size(152, 26),
                 FlatStyle = FlatStyle.System,
                 Text = "Another music..."
@@ -134,7 +142,7 @@ namespace ILXP
 
             closeButton = new Button
             {
-                Location = new Point(449, 344),
+                Location = new Point(449, 440),
                 Size = new Size(75, 26),
                 FlatStyle = FlatStyle.System,
                 Text = "Close",
@@ -149,6 +157,7 @@ namespace ILXP
             AcceptButton = closeButton;
             CancelButton = closeButton;
             Controls.Add(waterLogo);
+            Controls.Add(pianoRoll);
             Controls.Add(productLabel);
             Controls.Add(versionLabel);
             Controls.Add(infoLabel);
@@ -198,6 +207,7 @@ namespace ILXP
             }
 
             UpdateMusicButton();
+            pianoRoll.SetPlaying(MusicPlayer.State == MusicState.Playing);
             waterLogo.Splash();
             waterLogo.Focus();
             ambientTimer.Start();
@@ -206,6 +216,7 @@ namespace ILXP
         private void OnFormClosed(object sender, FormClosedEventArgs e)
         {
             ambientTimer.Stop();
+            pianoRoll.SetPlaying(false);
             MusicPlayer.StateChanged -= OnMusicStateChanged;
             MusicPlayer.Pause();
             AppSettings.Default.Save();
@@ -238,6 +249,8 @@ namespace ILXP
             {
                 suppressTrackChange = false;
             }
+
+            pianoRoll.SetTrack(trackCombo.SelectedItem as MusicTrack);
         }
 
         private void SelectTrack(MusicTrack track)
@@ -265,6 +278,7 @@ namespace ILXP
             }
 
             AppSettings.Default.MusicTrack = track.Id;
+            pianoRoll.SetTrack(track);
             if (musicRequested)
             {
                 MusicPlayer.IsMuted = false;
@@ -282,6 +296,7 @@ namespace ILXP
             MusicTrack track = trackCombo.SelectedItem as MusicTrack;
             if (track == null)
             {
+                pianoRoll.SetTrack(null);
                 return;
             }
 
@@ -309,8 +324,15 @@ namespace ILXP
                 {
                     MusicPlayer.Play(track);
                 }
+                else if (track != null)
+                {
+                    // Unmuting restarts the audio from the beginning, so the roll must
+                    // restart with it instead of resuming from the paused position.
+                    pianoRoll.SetTrack(track);
+                }
             }
             UpdateMusicButton();
+            pianoRoll.SetPlaying(MusicPlayer.State == MusicState.Playing);
         }
 
         private void OnMusicStateChanged(object sender, EventArgs e)
@@ -333,6 +355,7 @@ namespace ILXP
             }
 
             UpdateMusicButton();
+            pianoRoll.SetPlaying(MusicPlayer.State == MusicState.Playing);
         }
 
         private void UpdateMusicButton()

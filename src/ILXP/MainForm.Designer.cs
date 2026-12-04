@@ -24,6 +24,7 @@ namespace ILXP
         private ToolStripMenuItem healthMenuItem;
         private ToolStripMenuItem compareMenuItem;
         private ToolStripMenuItem callGraphMenuItem;
+        private ToolStripMenuItem timelineMenuItem;
         private ToolStripMenuItem bundleMenuItem;
         private ToolStripMenuItem projectMenuItem;
         private ToolStripMenuItem findMenuItem;
@@ -90,6 +91,7 @@ namespace ILXP
             this.healthMenuItem = new ToolStripMenuItem();
             this.compareMenuItem = new ToolStripMenuItem();
             this.callGraphMenuItem = new ToolStripMenuItem();
+            this.timelineMenuItem = new ToolStripMenuItem();
             this.bundleMenuItem = new ToolStripMenuItem();
             this.projectMenuItem = new ToolStripMenuItem();
             this.findMenuItem = new ToolStripMenuItem();
@@ -265,7 +267,7 @@ namespace ILXP
             this.aboutMenuItem.Click += this.OnAbout;
 
             // edit menu
-            this.editMenu.DropDownItems.AddRange(new ToolStripItem[] { this.quickOpenMenuItem, this.goToIlMenuItem, this.searchIlMenuItem, this.findMenuItem, this.copyMenuItem, this.copyAsMenuItem, this.healthMenuItem, this.callGraphMenuItem });
+            this.editMenu.DropDownItems.AddRange(new ToolStripItem[] { this.quickOpenMenuItem, this.goToIlMenuItem, this.searchIlMenuItem, this.findMenuItem, this.copyMenuItem, this.copyAsMenuItem, this.healthMenuItem, this.callGraphMenuItem, this.timelineMenuItem });
             this.editMenu.Name = "EditToolStripMenuItem";
             this.editMenu.Size = new Size(39, 20);
             this.editMenu.Text = "&Edit";
@@ -307,6 +309,10 @@ namespace ILXP
             this.callGraphMenuItem.Size = new Size(160, 22);
             this.callGraphMenuItem.Text = "Call &graph...";
             this.callGraphMenuItem.Click += this.OnCallGraph;
+            this.timelineMenuItem.Name = "MenuItemEditTimeline";
+            this.timelineMenuItem.Size = new Size(160, 22);
+            this.timelineMenuItem.Text = "Version &timeline...";
+            this.timelineMenuItem.Click += this.OnVersionTimeline;
 
             this.bundleMenuItem.Name = "MenuItemFileBundle";
             this.bundleMenuItem.Size = new Size(155, 22);

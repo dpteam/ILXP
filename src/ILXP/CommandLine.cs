@@ -82,6 +82,8 @@ namespace ILXP
                         return HealthCommand(options);
                     case "diff":
                         return DiffCommand(options);
+                    case "timeline":
+                        return TimelineCommand(options);
                     case "bodydiff":
                         return BodyDiffCommand(options);
                     case "bundle":
@@ -622,6 +624,15 @@ namespace ILXP
                     query);
             }
 
+            if (string.Equals(window, "timeline", StringComparison.OrdinalIgnoreCase))
+            {
+                TimelineForm timeline = new TimelineForm(
+                    string.IsNullOrEmpty(options.Input) ? Environment.CurrentDirectory : options.Input,
+                    options.Name ?? options.Query);
+                timeline.LoadSynchronously();
+                return timeline;
+            }
+
             return new AboutForm();
         }
         private static int MusicCommand(Options options)
@@ -997,6 +1008,37 @@ namespace ILXP
             return null;
         }
 
+        private static int TimelineCommand(Options options)
+        {
+            string folder = options.Input;
+            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            {
+                Console.Error.WriteLine("error: --timeline <folder>  (folder not found: " +
+                    (folder ?? "<none>") + ")");
+                return 2;
+            }
+
+            List<List<TimelineEntry>> groups =
+                VersionTimeline.Scan(folder, options.All, VersionTimeline.DefaultMaxFiles);
+
+            if (!string.IsNullOrEmpty(options.Name))
+            {
+                List<List<TimelineEntry>> filtered = new List<List<TimelineEntry>>();
+                foreach (List<TimelineEntry> group in groups)
+                {
+                    if (group.Count > 0 &&
+                        string.Equals(group[0].Name, options.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        filtered.Add(group);
+                    }
+                }
+                groups = filtered;
+            }
+
+            Console.Write(VersionTimeline.FormatReport(groups));
+            return groups.Count == 0 ? 1 : 0;
+        }
+
         private static int DiffCommand(Options options)
         {
             if (string.IsNullOrEmpty(options.Output))
@@ -1355,6 +1397,8 @@ namespace ILXP
             Console.WriteLine("                                           regex search over rendered IL (case-insensitive)");
             Console.WriteLine("  ILXP --health <assembly>                 PE facts, dependencies, obfuscation fingerprint");
             Console.WriteLine("  ILXP --diff <left> <right>               compare two versions (IL hashes)");
+            Console.WriteLine("  ILXP --timeline <folder> [--name <asm>] [--all]");
+            Console.WriteLine("                                           same-named assemblies of different versions");
             Console.WriteLine("  ILXP --bodydiff <left> <right> [--match <text>] [--max <n>]");
             Console.WriteLine("                                           show where changed bodies diverge");
             Console.WriteLine("  ILXP --bundle <assembly> --output <dir>  write a preservation bundle");
@@ -1371,7 +1415,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --disasm-x86 <file> [--offset <n>] [--length <n>] [--x64]");
             Console.WriteLine("  ILXP --clean <assembly> [--output <assembly>]   run IL cleanup passes");
             Console.WriteLine("  ILXP --music <file.mid|file.txt> [--output <out.mid|out.txt|out.wav>]");
-            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
+            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
             Console.WriteLine();
             Console.WriteLine("Decompile options:");
             Console.WriteLine("  --language <il|cs|vb>   output language (default: il)");
@@ -1408,6 +1452,8 @@ namespace ILXP
             public string Match { get; private set; }
             public string Select { get; private set; }
             public string Query { get; private set; }
+            public string Name { get; private set; }
+            public bool All { get; private set; }
             public int Depth { get; private set; }
             public int TreeDepth { get; private set; }
             public bool IgnoreCase { get; private set; }
@@ -1551,6 +1597,16 @@ namespace ILXP
                             options.Command = "diff";
                             options.Input = Next(args, ref i, argument);
                             options.Output = Next(args, ref i, argument);
+                            break;
+                        case "--timeline":
+                            options.Command = "timeline";
+                            options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--name":
+                            options.Name = Next(args, ref i, argument);
+                            break;
+                        case "--all":
+                            options.All = true;
                             break;
                         case "--bodydiff":
                             options.Command = "bodydiff";

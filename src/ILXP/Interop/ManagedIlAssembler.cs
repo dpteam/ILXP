@@ -100,6 +100,14 @@ namespace ILXP.Interop
                 new AssemblyNameDefinition(assemblyName, new Version(1, 0, 0, 0)),
                 assemblyName,
                 isDll ? ModuleKind.Dll : ModuleKind.Console);
+
+            // The identity directives live in the main .assembly block, which
+            // CreateAssembly cannot see. Without this every reassembled file would be
+            // 1.0.0.0, silently changing the version of anything that is not.
+            // Applied at the very end: renaming the module to mscorlib (or to whatever the
+            // runtime's corlib is called) before the types exist makes Cecil's type system
+            // look the core types up in this still-empty in-memory module.
+            AssemblyIdentity identity = ParseAssemblyIdentity(ilText);
             TypeDefinition currentType = null;
             MethodDefinition currentMethod = null;
             MethodContext methodContext = null;
@@ -486,6 +494,11 @@ namespace ILXP.Interop
                 }
             }
 
+            if (identity != null)
+            {
+                ApplyAssemblyIdentity(assembly, identity);
+            }
+
             return assembly;
         }
 
@@ -527,6 +540,216 @@ namespace ILXP.Interop
             }
 
             blobs[label] = bytes.ToArray();
+        }
+
+        /// <summary>
+        /// Applies the identity directives of the main <c>.assembly</c> block (version and
+        /// culture). <c>CreateAssembly</c> only receives a name and a version, so without
+        /// this pass a reassembled file would always be 1.0.0.0.
+        /// </summary>
+        /// <summary>Identity directives read from the main <c>.assembly</c> block.</summary>
+        private sealed class AssemblyIdentity
+        {
+            public string Name;
+            public Version Version;
+            public string Culture;
+            public bool HasPublicKey;
+        }
+
+        /// <summary>
+        /// Reads the identity directives of the main <c>.assembly</c> block. The result is
+        /// applied only after the whole file is parsed, because renaming the module before
+        /// its types exist breaks Cecil's lookup of the core types.
+        /// </summary>
+        private static AssemblyIdentity ParseAssemblyIdentity(string ilText)
+        {
+            AssemblyIdentity identity = new AssemblyIdentity();
+            string[] lines = ilText.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string header = StripComment(lines[i]).Trim();
+                if (header.Length == 0 ||
+                    !header.StartsWith(".assembly", StringComparison.OrdinalIgnoreCase) ||
+                    header.IndexOf("extern", StringComparison.OrdinalIgnoreCase) > 0)
+                {
+                    continue;
+                }
+
+                // The block may be one line, or the opening brace may sit on the next line
+                // (that is what --ildasm writes), so collect lines until the braces balance.
+                StringBuilder block = new StringBuilder();
+                block.Append(header).Append('\n');
+                int depth = Count(header, '{') - Count(header, '}');
+                bool opened = Count(header, '{') > 0;
+                int last = i;
+
+                while (!(opened && depth <= 0))
+                {
+                    last++;
+                    if (last >= lines.Length)
+                    {
+                        break;
+                    }
+
+                    string next = StripComment(lines[last]).Trim();
+                    block.Append(next).Append('\n');
+
+                    int open = Count(next, '{');
+                    if (open > 0)
+                    {
+                        opened = true;
+                    }
+                    depth += open - Count(next, '}');
+
+                    // A header with no brace and no following "{" has no body at all.
+                    if (!opened && next.Length > 0 && next[0] != '{')
+                    {
+                        last--;
+                        break;
+                    }
+                }
+
+                ReadAssemblyIdentity(identity, block.ToString());
+                i = last;
+            }
+
+            return identity;
+        }
+
+        /// <summary>
+        /// Reads name, version and culture out of a complete <c>.assembly</c> block. Directives
+        /// are found by text search rather than line starts, because a hand-written file may
+        /// put the whole block on one line.
+        /// </summary>
+        private static void ReadAssemblyIdentity(AssemblyIdentity identity, string block)
+        {
+            int brace = block.IndexOf('{');
+            string header = brace >= 0 ? block.Substring(0, brace) : block;
+
+            string before;
+            string name;
+            string after;
+            if (SplitQuoted(header, out before, out name, out after) && name.Length > 0)
+            {
+                identity.Name = name;
+            }
+
+            string versionText = FindDirective(block, ".ver");
+            if (versionText != null)
+            {
+                Version version = ParseVersion(versionText);
+                if (version != null)
+                {
+                    identity.Version = version;
+                }
+            }
+
+            string cultureText = FindDirective(block, ".culture");
+            if (cultureText != null)
+            {
+                string culture = Unquote(cultureText);
+                if (culture.Length > 0)
+                {
+                    identity.Culture = culture;
+                }
+            }
+
+            if (FindDirective(block, ".publickey") != null)
+            {
+                identity.HasPublicKey = true;
+            }
+        }
+
+        /// <summary>Applies a parsed identity to the assembly being built.</summary>
+        private static void ApplyAssemblyIdentity(AssemblyDefinition assembly, AssemblyIdentity identity)
+        {
+            if (!string.IsNullOrEmpty(identity.Name))
+            {
+                // Real ilasm takes the assembly name from the directive, not from the
+                // output file name; --ilasm --output must not rename it.
+                assembly.Name.Name = identity.Name;
+            }
+
+            if (identity.Version != null)
+            {
+                assembly.Name.Version = identity.Version;
+            }
+
+            if (!string.IsNullOrEmpty(identity.Culture))
+            {
+                assembly.Name.Culture = identity.Culture;
+            }
+
+            if (identity.HasPublicKey)
+            {
+                LastWarnings.Add("strong name public key is not reassembled; the output is unsigned");
+            }
+        }
+
+        /// <summary>Returns the text after a directive keyword, or null when it is absent.</summary>
+        private static string FindDirective(string block, string keyword)
+        {
+            int index = 0;
+            while (index < block.Length)
+            {
+                int found = block.IndexOf(keyword, index, StringComparison.OrdinalIgnoreCase);
+                if (found < 0)
+                {
+                    return null;
+                }
+
+                int after = found + keyword.Length;
+                bool startOk = found == 0 || !IsDirectiveNameChar(block[found - 1]);
+                bool endOk = after < block.Length && char.IsWhiteSpace(block[after]);
+                if (startOk && endOk)
+                {
+                    int lineEnd = block.IndexOf('\n', after);
+                    if (lineEnd < 0)
+                    {
+                        lineEnd = block.Length;
+                    }
+                    return block.Substring(after, lineEnd - after).Trim();
+                }
+
+                index = after;
+            }
+            return null;
+        }
+
+        private static bool IsDirectiveNameChar(char value)
+        {
+            return char.IsLetterOrDigit(value) || value == '_' || value == '.';
+        }
+
+        /// <summary>Parses a <c>1:2:3:4</c> / <c>1.2.3.4</c> version, or null when malformed.</summary>
+        private static Version ParseVersion(string text)
+        {
+            // A directive may share its line with the closing brace ("2:5:1:7 }").
+            int end = 0;
+            while (end < text.Length &&
+                   (char.IsDigit(text[end]) || text[end] == '.' || text[end] == ':'))
+            {
+                end++;
+            }
+            text = text.Substring(0, end);
+
+            string[] numbers = text.Split('.', ':');
+            if (numbers.Length < 2 || numbers.Length > 4)
+            {
+                return null;
+            }
+
+            int[] parts = new int[4];
+            for (int i = 0; i < numbers.Length; i++)
+            {
+                if (!int.TryParse(numbers[i].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out parts[i]) ||
+                    parts[i] < 0)
+                {
+                    return null;
+                }
+            }
+            return new Version(parts[0], parts[1], parts[2], parts[3]);
         }
 
         /// <summary>Parses an <c>.assembly extern</c> line, keeping version and public key token.</summary>

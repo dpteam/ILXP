@@ -20,7 +20,7 @@ date whenever a milestone is reached.
 dotnet build ILXP.slnx                              # 0 errors, single-file output
 dotnet build src/ILXP/ILXP.csproj -p:Platform=x86
 dotnet build src/ILXP/ILXP.csproj -p:Platform=x64
-tests\ILXP.Tests\bin\Debug\net40\ILXP.Tests.exe run # 89/89 checks pass
+tests\ILXP.Tests\bin\Debug\net40\ILXP.Tests.exe run # 166/166 checks pass
 powershell -File tools/Smoke-Test.ps1               # 11/11 checks pass
 ```
 
@@ -55,6 +55,11 @@ Verified manually:
 * Edit → Copy as… (name, signature, IL, C#, VB, references, target framework, nav key).
 * Analysis tools: assembly health report with obfuscator fingerprint, version diff,
   preservation bundle, call graph, fixpoint fidelity test and IL body verifier (CLI + GUI).
+* Version timeline (`--timeline`, `Edit → Version timeline…`) groups same-named assemblies by
+  version and shows TFM, date, size and obfuscation score.
+* Portable mode (`--portable` / `portable.txt`): `settings.ini` and `logs\` stay next to the exe;
+  `Settings → General → Storage` shows the paths actually in use.
+* About box piano roll: the current tune is drawn as a scrolling piano roll under the water logo.
 * Platform builds are verified (`tools/Test-Platform.ps1`): x64 → machine 0x8664,
   x86 → 32BitRequired, AnyCPU → neither.
 * Damaged-input baseline: PE carving from larger blobs; random garbage fails cleanly.
@@ -69,7 +74,13 @@ Verified manually:
    compact.
 2. `StatementDecompiler` still has `smethod_N` names for internal helpers. Public entry points
    are `WriteVisualBasicBody` / `WriteCSharpBody`.
-3. `ManagedIlAssembler` round-trips the IL that `ManagedIlDisassembler` emits at
+3. The reassembled assembly is unsigned: `.publickey` is read and reported as a warning, but the
+   strong name is not reapplied, so `--ilasm` output has `PublicKeyToken=null`. The identity
+   (name, version, culture) does survive now, including `mscorlib`.
+4. `mscorlib.dll` still reports 896 metadata differences after a round trip, all of them
+   field-marshalling (`HasFieldMarshal` for fixed-size strings and arrays). It is pre-existing and
+   independent of the identity fix; bodies are 100 % identical (25 337 of 25 337).
+5. `ManagedIlAssembler` round-trips the IL that `ManagedIlDisassembler` emits at
    **100 % member fidelity / 100 % body fidelity** on ILXP.exe, including exception-handler
    tables (753 protected regions) and `.override` entries. Properties, events, nested types
    (also generic ones such as `Collection<T>.Enumerator`), interfaces, generics (`!N`/`!!N`,
@@ -96,14 +107,14 @@ Verified manually:
    custom marshalers) are skipped with a warning, because the rebuilt `MarshalInfo` has no room
    for it; `System.Data.dll` still loses ~100 method bodies and reports P/Invoke related verifier
    findings; PEVerify is only an oracle for an assembly that sits next to its dependencies.
-4. `ManagedDisassembler` resolves lengths and common mnemonics; rare opcodes appear as
+6. `ManagedDisassembler` resolves lengths and common mnemonics; rare opcodes appear as
    `opXX`/`sse`/`mmx` with decoded operands.
-5. `--clean` does not preserve strong-name signatures and writes without symbols.
-6. `AssemblyResolver` probes the GAC by directory layout; it does not use the Fusion API.
-7. `VbWriter.GetTypeName` prints .NET type names (`Int32`, `String`) — valid VB, not idiomatic.
-8. Output dialects currently affect the header and expose capability flags; the full
+7. `--clean` does not preserve strong-name signatures and writes without symbols.
+8. `AssemblyResolver` probes the GAC by directory layout; it does not use the Fusion API.
+9. `VbWriter.GetTypeName` prints .NET type names (`Int32`, `String`) — valid VB, not idiomatic.
+10. Output dialects currently affect the header and expose capability flags; the full
    version-specific syntax matrix is tracked in `IDEAS.md`.
-9. Music rendering takes ~15 s for a 2-minute tune on first play (cached afterwards). A
+11. Music rendering takes ~15 s for a 2-minute tune on first play (cached afterwards). A
    streaming/real-time synth would remove the wait.
 
 ## Useful commands

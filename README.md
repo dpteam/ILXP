@@ -76,7 +76,8 @@ ILXP --callgraph <assembly> [--max <n>]
 ILXP --ilverify <assembly> [--max <n>]
 ILXP --bodydiff <left> <right> [--match <text>] [--max <n>]
 ILXP --ui-selfcheck <assembly>
-ILXP --screenshot <out.png> [--window about|main|quickopen] [--open <assembly>] [--select <type>] [--query <text>]
+ILXP --timeline <folder> [--name <assembly>] [--all]
+ILXP --screenshot <out.png> [--window about|main|quickopen|timeline] [--open <assembly>] [--select <type>] [--query <text>]
 ILXP --render-water <out.png> [--width <n>] [--height <n>] [--frames <n>]
 ```
 
@@ -212,6 +213,12 @@ Measured on `ILXP.exe`: depth 3 → 608 nodes / 1.4 s, "everything" → 10 201 n
 * **Version diff** (`File → Compare versions…`, `--diff`) — matches members by identity and
   compares IL hashes, so offsets and branch targets do not create false positives. Reports
   added / removed / changed with `body added`, `body removed`, `body differs`.
+* **Version timeline** (`Edit → Version timeline…`, `--timeline <folder>`) — recursively scans a
+  folder, groups managed assemblies by simple name and shows the names that exist in more than one
+  version, side by side: version, target framework (from `TargetFrameworkAttribute`), date, size and
+  an on-demand obfuscation score. Sorted by version rather than by directory order; corrupt, native
+  and locked files are skipped silently. Double-click reveals the file in Explorer, and
+  *Compare with previous* runs the version diff between two neighbouring entries.
 * **Preservation bundle** (`File → Export preservation bundle…`, `--bundle`) — one folder with
   the original bytes and PDB, the IL listing, decompiled IL/C#/VB, every embedded resource,
   the health report and a `manifest.txt` with a SHA-256 for each file.
@@ -280,13 +287,15 @@ src/ILXP/                     application source
   StatementDecompiler.cs      IL -> C#/VB statement translator
   FileContentInspector.cs     resource classification / hex dump / .resources view
   Accuracy.cs, Decompiler.cs  export helpers and structural completeness metrics
+  VersionTimeline.cs          same-named assemblies of different versions in a folder
+  PortableMode.cs             --portable / portable.txt: settings and logs next to the exe
   HeadlessShell.cs            scriptable command shell (--headless)
   MainForm.cs, MainForm.Designer.cs, MainForm.Tree.cs, AboutForm.cs
   CodeEditor.cs, BorderPanel.cs, UiThread.cs, CodeLine.cs, CodeToken.cs ...
   Deobfuscation/              IL cleanup passes (ported from Unscrambler)
   Interop/                    managed ILDasm/ILAsm/disassembler + native fallbacks
   Music/                      MIDI I/O, GM instrument map, synthesizer, player
-  UI/                         WaterLogo (interactive water surface)
+  UI/                         WaterLogo (interactive water surface), PianoRoll, TimelineForm
   Resources/                  embedded images and tree icon payload
 src/Cecil/                    Mono.Cecil 0.9.6.4, decompiled and embedded as source
 src/Cecil.Pdb/                Mono.Cecil.Pdb, decompiled and embedded as source
@@ -304,8 +313,7 @@ The `native/` binaries are no longer required at runtime:
 | Native tool | Managed replacement |
 | --- | --- |
 | `ildasm.exe` | `Interop/ManagedIlDisassembler.cs` (Cecil → ILAsm text) |
-| `ilasm.exe` | `Interop/ManagedIlAssembler.cs` (ILAsm text → Cecil → PE) |
-| `BeaEngine.dll` | `Interop/ManagedDisassembler.cs` (x86/x64 length decoder + formatter) |
+| `ilasm.exe` | `Interop/ManagedIlAssembler.cs` (ILAsm text → Cecil → PE) || `BeaEngine.dll` | `Interop/ManagedDisassembler.cs` (x86/x64 length decoder + formatter) |
 | `fusion.dll` | `AssemblyResolver.cs` (GAC probing in managed code) |
 
 Pass `--native` to use the shipped executables/DLL instead. See
@@ -328,6 +336,11 @@ The About box contains a small player:
 * `MusicPlayer` renders on a worker thread and loops through `System.Media.SoundPlayer`.
 * The player starts when the About box opens, stops when it closes, and "Another music..."
   offers the built-in tunes plus MIDI/TXT import and MIDI export.
+* `PianoRoll` under the logo draws the tune as a live scrolling piano roll: notes are flattened
+  once per track from `MidiTextFormat` (NoteOn/NoteOff paired per channel and pitch, so overlaps
+  and hanging notes are handled), the pitch range follows the tune, and a bright playhead plus a
+  warm trail show the position. It repaints at ~30 fps only while playing and allocates nothing in
+  `OnPaint`; `SimulateForCapture(seconds)` gives `--screenshot` a deterministic frame.
 
 The logo is a `WaterLogo` control: an interactive height-field water surface. Clicking or
 dragging distorts the image and produces visible blue ripples; ambient drops keep it alive.

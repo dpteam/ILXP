@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Text;
 
@@ -104,6 +105,9 @@ namespace ILXP.Tests
                 TestBodyDiff();
                 TestProjectExport();
                 TestCodePreview();
+                TestAssemblyIdentityRoundTrip();
+                TestVersionTimeline();
+                TestAboutPianoRoll();
                 TestPortableMode();
                 TestOverloadAndMarshalRoundTrip();
                 TestIlVerifier();
@@ -556,6 +560,178 @@ namespace ILXP.Tests
             Check("screenshot with preview succeeds", capture.ExitCode == 0, capture.ToString());
             Check("screenshot file written", File.Exists(shot) && new FileInfo(shot).Length > 1000,
                 "no image");
+        }
+
+        private static void TestAssemblyIdentityRoundTrip()
+        {
+            Section("Assembly identity round trip (name and version)");
+
+            // A reassembled file used to come back as 1.0.0.0 under the output file name,
+            // which silently rewrote the version of every assembly run through --ildasm/--ilasm.
+            string source =
+                ".assembly extern mscorlib { }\r\n" +
+                ".assembly 'IdentitySample' { .ver 2:5:1:7 }\r\n" +
+                ".module 'IdentitySample.dll'\r\n" +
+                ".class public auto ansi 'Sample' extends [mscorlib]System.Object\r\n" +
+                "{\r\n" +
+                "}\r\n";
+
+            string il = Path.Combine(workspace, "identity.il");
+            File.WriteAllText(il, source);
+            string assembly = Path.Combine(workspace, "renamed-output.dll");
+
+            CommandResult assembled = RunIlxp("--ilasm", il, "--output", assembly);
+            Check("identity assembly builds", assembled.ExitCode == 0, assembled.ToString());
+
+            CommandResult health = RunIlxp("--health", assembly);
+            Check("version survives --ilasm", health.Output.Contains("Version=2.5.1.7"), health.Output);
+            Check("name survives --ilasm", health.Output.Contains("IdentitySample, Version"), health.Output);
+
+            string listing = Path.Combine(workspace, "identity-again.il");
+            CommandResult disassembled = RunIlxp("--ildasm", assembly, "--output", listing);
+            Check("identity assembly disassembles", disassembled.ExitCode == 0, disassembled.ToString());
+            Check("version is written back in order", File.Exists(listing) &&
+                File.ReadAllText(listing).Contains(".ver 2:5:1:7"), "wrong .ver line");
+        }
+
+        private static void TestVersionTimeline()
+        {
+            Section("Version timeline");
+
+            string folder = Path.Combine(workspace, "timeline");
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+
+            string oldFolder = Path.Combine(folder, "old");
+            string newFolder = Path.Combine(folder, "new");
+            Directory.CreateDirectory(oldFolder);
+            Directory.CreateDirectory(newFolder);
+
+            string oldIl = Path.Combine(workspace, "timeline-old.il");
+            File.WriteAllText(oldIl,
+                ".assembly extern mscorlib { }\r\n" +
+                ".assembly 'TimelineSample' { .ver 1:0:0:0 }\r\n" +
+                ".module 'TimelineSample.dll'\r\n" +
+                ".class public auto ansi 'Sample' extends [mscorlib]System.Object\r\n" +
+                "{\r\n" +
+                "  .method public static int32 'One'() cil managed\r\n" +
+                "  {\r\n" +
+                "    .maxstack 1\r\n" +
+                "    IL_0000: ldc.i4.1\r\n" +
+                "    IL_0002: ret\r\n" +
+                "  }\r\n" +
+                "}\r\n");
+
+            string newIl = Path.Combine(workspace, "timeline-new.il");
+            File.WriteAllText(newIl,
+                ".assembly extern mscorlib { }\r\n" +
+                ".assembly 'TimelineSample' { .ver 2:0:0:0 }\r\n" +
+                ".module 'TimelineSample.dll'\r\n" +
+                ".class public auto ansi 'Sample' extends [mscorlib]System.Object\r\n" +
+                "{\r\n" +
+                "  .method public static int32 'One'() cil managed\r\n" +
+                "  {\r\n" +
+                "    .maxstack 1\r\n" +
+                "    IL_0000: ldc.i4.1\r\n" +
+                "    IL_0002: ret\r\n" +
+                "  }\r\n" +
+                "  .method public static int32 'Two'() cil managed\r\n" +
+                "  {\r\n" +
+                "    .maxstack 1\r\n" +
+                "    IL_0000: ldc.i4.2\r\n" +
+                "    IL_0002: ret\r\n" +
+                "  }\r\n" +
+                "}\r\n");
+
+            Check("old sample builds",
+                RunIlxp("--ilasm", oldIl, "--output", Path.Combine(oldFolder, "TimelineSample.dll")).ExitCode == 0,
+                "build failed");
+            Check("new sample builds",
+                RunIlxp("--ilasm", newIl, "--output", Path.Combine(newFolder, "TimelineSample.dll")).ExitCode == 0,
+                "build failed");
+
+            CommandResult scan = RunIlxp("--timeline", folder);
+            Check("timeline finds the group", scan.ExitCode == 0, scan.ToString());
+            Check("timeline lists both versions",
+                scan.Output.Contains("1.0.0.0") && scan.Output.Contains("2.0.0.0"), scan.Output);
+            Check("timeline sorts by version",
+                scan.Output.IndexOf("1.0.0.0", StringComparison.Ordinal) <
+                scan.Output.IndexOf("2.0.0.0", StringComparison.Ordinal), scan.Output);
+            Check("timeline reports the assembly name", scan.Output.Contains("TimelineSample"), scan.Output);
+
+            CommandResult filtered = RunIlxp("--timeline", folder, "--name", "NothingLikeThis");
+            Check("timeline name filter works", filtered.ExitCode == 1, filtered.ToString());
+
+            // The dialog must actually show its Scan button: anchoring against a docked
+            // panel's default 200 px width used to push it off the right edge.
+            string shot = Path.Combine(workspace, "timeline.png");
+            CommandResult capture = RunIlxp("--screenshot", shot, "--window", "timeline", "--open", folder);
+            Check("timeline screenshot succeeds", capture.ExitCode == 0, capture.ToString());
+            Check("timeline screenshot written", File.Exists(shot) && new FileInfo(shot).Length > 5000,
+                "missing or too small");
+
+            if (File.Exists(shot))
+            {
+                using (Bitmap bitmap = new Bitmap(shot))
+                {
+                    // The Scan button sits near the top-right corner (client x ~815..893).
+                    bool buttonVisible = false;
+                    for (int y = 40; y < 62 && !buttonVisible; y++)
+                    {
+                        for (int x = 812; x < 890; x++)
+                        {
+                            Color colour = bitmap.GetPixel(x, y);
+                            if (colour.R > 220 && colour.G > 220 && colour.B > 220)
+                            {
+                                buttonVisible = true;
+                                break;
+                            }
+                        }
+                    }
+                    Check("scan button is on screen", buttonVisible, "top-right corner is empty");
+                }
+            }
+        }
+
+        private static void TestAboutPianoRoll()
+        {
+            Section("About piano roll");
+
+            string shot = Path.Combine(workspace, "about.png");
+            CommandResult capture = RunIlxp("--screenshot", shot, "--window", "about");
+            Check("about screenshot succeeds", capture.ExitCode == 0, capture.ToString());
+            Check("about screenshot written", File.Exists(shot) && new FileInfo(shot).Length > 20000,
+                "missing or too small");
+
+            if (!File.Exists(shot))
+            {
+                return;
+            }
+
+            // The roll sits directly under the logo (client y 150..246). A blank strip means
+            // the visualiser did not draw, which a file-size check alone would not catch.
+            using (Bitmap bitmap = new Bitmap(shot))
+            {
+                int lit = 0;
+                HashSet<int> colours = new HashSet<int>();
+                for (int y = 155; y < Math.Min(245, bitmap.Height); y += 2)
+                {
+                    for (int x = 30; x < bitmap.Width - 5; x += 2)
+                    {
+                        Color colour = bitmap.GetPixel(x, y);
+                        if (colour.R > 70 || colour.G > 70 || colour.B > 70)
+                        {
+                            lit++;
+                        }
+                        colours.Add(colour.ToArgb());
+                    }
+                }
+
+                Check("piano roll draws notes", lit > 50, "only " + lit + " lit pixels");
+                Check("piano roll has palette variety", colours.Count > 20, colours.Count + " colours");
+            }
         }
 
         private static void TestPortableMode()
