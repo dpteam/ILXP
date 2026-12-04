@@ -145,6 +145,45 @@ namespace ILXP
             }
         }
 
+        /// <summary>
+        /// Opens the dependency map of the selected assembly: the reference graph with missing
+        /// assemblies highlighted, plus a DOT export.
+        /// </summary>
+        private void OnDependencyMap(object sender, EventArgs e)
+        {
+            TreeNode node = treeView.SelectedNode;
+            while (node != null && node.Parent != null)
+            {
+                node = node.Parent;
+            }
+
+            AssemblyItem item = node == null ? null : node.Tag as AssemblyItem;
+            if (item == null)
+            {
+                MessageBox.Show(this, "Open an assembly first.", AppInfo.ProductName,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            Cursor previous = Cursor;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                DependencyGraph graph = DependencyMap.Build(item.FilePath,
+                    DependencyMap.DefaultMaxDepth, DependencyMap.DefaultMaxNodes);
+                DependencyMapForm.ShowFor(this, graph);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Unable to build the dependency map.", ex);
+                MessageBox.Show(this, ex.Message, "Dependency map", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                Cursor = previous;
+            }
+        }
+
         // ------------------------------------------------------------------
         // Collection catalog
         // ------------------------------------------------------------------

@@ -81,6 +81,8 @@ namespace ILXP
                         return IlSearchCommand(options);
                     case "explain":
                         return ExplainCommand(options);
+                    case "deps":
+                        return DependencyCommand(options);
                     case "health":
                         return HealthCommand(options);
                     case "hex":
@@ -674,6 +676,30 @@ namespace ILXP
                 // Fill the report so the capture shows a real dry run, not the empty box.
                 clean.RunDryForCapture();
                 return clean;
+            }
+
+            if (string.Equals(window, "deps", StringComparison.OrdinalIgnoreCase))
+            {
+                string target = options.Input;
+                if (string.IsNullOrEmpty(target))
+                {
+                    target = Application.ExecutablePath;
+                }
+
+                DependencyGraph graph;
+                try
+                {
+                    graph = DependencyMap.Build(target,
+                        options.Depth > 0 ? options.Depth : DependencyMap.DefaultMaxDepth,
+                        DependencyMap.DefaultMaxNodes);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("Unable to build the dependency map for the screenshot.", ex);
+                    graph = new DependencyGraph();
+                    graph.Source = target;
+                }
+                return new DependencyMapForm(graph);
             }
 
             if (string.Equals(window, "catalog", StringComparison.OrdinalIgnoreCase))
@@ -1354,6 +1380,76 @@ namespace ILXP
             return 0;
         }
 
+        private static int DependencyCommand(Options options)
+        {
+            if (string.IsNullOrEmpty(options.Input))
+            {
+                Console.Error.WriteLine("error: --deps <assembly> is required");
+                return 2;
+            }
+            if (!File.Exists(options.Input))
+            {
+                Console.Error.WriteLine("error: file not found: " + options.Input);
+                return 2;
+            }
+
+            int depth = options.Depth > 0 ? options.Depth : DependencyMap.DefaultMaxDepth;
+            int maxNodes = options.MaxResults > 0 ? options.MaxResults : DependencyMap.DefaultMaxNodes;
+
+            DependencyGraph graph = DependencyMap.Build(options.Input, depth, maxNodes, options.Deep);
+            Console.Write(graph.FormatReport());
+
+            // A name turns the report into a reachability query: how does the root get there?
+            if (!string.IsNullOrEmpty(options.Query))
+            {
+                string root = graph.Roots.Count > 0 ? graph.Roots[0].Name : null;
+                Console.WriteLine();
+                if (string.IsNullOrEmpty(root))
+                {
+                    Console.WriteLine("path           : no root assembly to start from");
+                }
+                else
+                {
+                    List<string> path = graph.FindPath(root, options.Query);
+                    if (path.Count == 0)
+                    {
+                        Console.WriteLine("path           : no connection from " + root + " to " + options.Query);
+                    }
+                    else
+                    {
+                        StringBuilder text = new StringBuilder();
+                        for (int i = 0; i < path.Count; i++)
+                        {
+                            if (i > 0)
+                            {
+                                text.Append(" -> ");
+                            }
+                            text.Append(path[i]);
+                        }
+                        Console.WriteLine("path           : " + text + "  (" + (path.Count - 1) +
+                                          (path.Count == 2 ? " hop)" : " hops)"));
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(options.Dot))
+            {
+                try
+                {
+                    File.WriteAllText(options.Dot, graph.ToDot());
+                    Console.WriteLine();
+                    Console.WriteLine("dot            : " + Path.GetFullPath(options.Dot));
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("error: cannot write '" + options.Dot + "': " + ex.Message);
+                    return 2;
+                }
+            }
+
+            return graph.MissingCount == 0 ? 0 : 1;
+        }
+
         /// <summary>Regex search over the IL of every method (the Ctrl+Shift+F engine).</summary>
         private static int IlSearchCommand(Options options)
         {
@@ -1673,6 +1769,8 @@ namespace ILXP
             Console.WriteLine("  ILXP --catalog <folder> [--output <catalog.tsv>] [--recursive]");
             Console.WriteLine("                                           index every assembly in a folder (collection catalog)");
             Console.WriteLine("  ILXP --catalog-search <catalog.tsv> [--query <text>]");
+            Console.WriteLine("  ILXP --deps <assembly> [--depth <n>] [--dot <out.dot>] [--max <n>] [--deep] [--query <name>]");
+            Console.WriteLine("                                           assembly dependency graph, missing references highlighted");
             Console.WriteLine("  ILXP --timeline <folder> [--name <asm>] [--all]");
             Console.WriteLine("                                           same-named assemblies of different versions");
             Console.WriteLine("  ILXP --bodydiff <left> <right> [--match <text>] [--max <n>]");
@@ -1691,7 +1789,7 @@ namespace ILXP
             Console.WriteLine("  ILXP --disasm-x86 <file> [--offset <n>] [--length <n>] [--x64]");
             Console.WriteLine("  ILXP --clean <assembly> [--output <assembly>]   run IL cleanup passes");
             Console.WriteLine("  ILXP --music <file.mid|file.txt> [--output <out.mid|out.txt|out.wav>]");
-            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex|catalog] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
+            Console.WriteLine("  ILXP --screenshot <out.png> [--window about|main|quickopen|ilsearch|timeline|explain|clean|hex|catalog|deps] [--open <assembly>] [--select <type>] [--query <text>] [--tree-depth <n>]");
             Console.WriteLine();
             Console.WriteLine("Decompile options:");
             Console.WriteLine("  --language <il|cs|vb>   output language (default: il)");
@@ -1731,6 +1829,7 @@ namespace ILXP
             public string Name { get; private set; }
             public bool All { get; private set; }
             public bool Recursive { get; private set; }
+            public string Dot { get; private set; }
             public int Depth { get; private set; }
             public int TreeDepth { get; private set; }
             public bool IgnoreCase { get; private set; }
@@ -1900,6 +1999,13 @@ namespace ILXP
                         case "--catalog-search":
                             options.Command = "catalog-search";
                             options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--deps":
+                            options.Command = "deps";
+                            options.Input = Next(args, ref i, argument);
+                            break;
+                        case "--dot":
+                            options.Dot = Next(args, ref i, argument);
                             break;
                         case "--timeline":
                             options.Command = "timeline";

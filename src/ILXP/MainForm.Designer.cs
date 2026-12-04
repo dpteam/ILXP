@@ -28,6 +28,7 @@ namespace ILXP
         private ToolStripMenuItem catalogMenuItem;
         private ToolStripMenuItem compareMenuItem;
         private ToolStripMenuItem callGraphMenuItem;
+        private ToolStripMenuItem dependencyMapMenuItem;
         private ToolStripMenuItem timelineMenuItem;
         private ToolStripMenuItem bundleMenuItem;
         private ToolStripMenuItem projectMenuItem;
@@ -98,6 +99,7 @@ namespace ILXP
             this.catalogMenuItem = new ToolStripMenuItem();
             this.compareMenuItem = new ToolStripMenuItem();
             this.callGraphMenuItem = new ToolStripMenuItem();
+            this.dependencyMapMenuItem = new ToolStripMenuItem();
             this.timelineMenuItem = new ToolStripMenuItem();
             this.bundleMenuItem = new ToolStripMenuItem();
             this.projectMenuItem = new ToolStripMenuItem();
@@ -282,7 +284,7 @@ namespace ILXP
             this.aboutMenuItem.Click += this.OnAbout;
 
             // edit menu
-            this.editMenu.DropDownItems.AddRange(new ToolStripItem[] { this.quickOpenMenuItem, this.goToIlMenuItem, this.searchIlMenuItem, this.findMenuItem, this.copyMenuItem, this.copyAsMenuItem, this.explainMenuItem, this.healthMenuItem, this.cleanAssemblyEditMenuItem, this.callGraphMenuItem, this.timelineMenuItem });
+            this.editMenu.DropDownItems.AddRange(new ToolStripItem[] { this.quickOpenMenuItem, this.goToIlMenuItem, this.searchIlMenuItem, this.findMenuItem, this.copyMenuItem, this.copyAsMenuItem, this.explainMenuItem, this.healthMenuItem, this.cleanAssemblyEditMenuItem, this.callGraphMenuItem, this.dependencyMapMenuItem, this.timelineMenuItem });
             this.editMenu.Name = "EditToolStripMenuItem";
             this.editMenu.Size = new Size(39, 20);
             this.editMenu.Text = "&Edit";
@@ -343,6 +345,11 @@ namespace ILXP
             this.timelineMenuItem.Size = new Size(160, 22);
             this.timelineMenuItem.Text = "Version &timeline...";
             this.timelineMenuItem.Click += this.OnVersionTimeline;
+
+            this.dependencyMapMenuItem.Name = "MenuItemEditDependencyMap";
+            this.dependencyMapMenuItem.Size = new Size(160, 22);
+            this.dependencyMapMenuItem.Text = "&Dependency map...";
+            this.dependencyMapMenuItem.Click += this.OnDependencyMap;
 
             this.bundleMenuItem.Name = "MenuItemFileBundle";
             this.bundleMenuItem.Size = new Size(155, 22);
