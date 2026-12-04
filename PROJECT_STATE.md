@@ -55,6 +55,10 @@ Verified manually:
 * Edit → Copy as… (name, signature, IL, C#, VB, references, target framework, nav key).
 * Analysis tools: assembly health report with obfuscator fingerprint, version diff,
   preservation bundle, call graph, fixpoint fidelity test and IL body verifier (CLI + GUI).
+* Collection catalog (`--catalog`), dependency map (`--deps`), hex viewer (`--hex`,
+  `--pe-structure`), method explainer (`--explain`), batch decompiler (`--batch`), test
+  fixture generator (`--gen-fixture`) and ILSpy/dnSpy settings import all have a CLI flag,
+  a GUI entry and a screenshot path.
 * Version timeline (`--timeline`, `Edit → Version timeline…`) groups same-named assemblies by
   version and shows TFM, date, size and obfuscation score.
 * Portable mode (`--portable` / `portable.txt`): `settings.ini` and `logs\` stay next to the exe;

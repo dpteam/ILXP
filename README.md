@@ -108,7 +108,18 @@ ILXP --ilverify <assembly> [--max <n>]
 ILXP --bodydiff <left> <right> [--match <text>] [--max <n>]
 ILXP --ui-selfcheck <assembly>
 ILXP --timeline <folder> [--name <assembly>] [--all]
-ILXP --screenshot <out.png> [--window about|main|quickopen|timeline] [--open <assembly>] [--select <type>] [--query <text>]
+ILXP --catalog <folder> [--output <catalog.tsv>] [--recursive]
+ILXP --catalog-search <catalog.tsv> [--query <text>]
+ILXP --deps <assembly> [--depth <n>] [--dot <out.dot>] [--max <n>] [--deep] [--query <name>]
+ILXP --hex <file> [--offset <n>] [--length <n>] [--match <bytes>]
+ILXP --pe-structure <file>
+ILXP --explain <assembly> --type <type> [--method <name>]
+ILXP --batch <folder> --output <dir> [--language il|cs|vb] [--no-recursive] [--skip-framework]
+ILXP --gen-fixture <out.dll> [--features <list|All>] [--namespace <ns>] [--seed <n>] [--keep-il]
+ILXP --import-settings [<file>] [--apply]
+ILXP --export-settings <file>
+ILXP --import-settings-file <file> [--apply]
+ILXP --screenshot <out.png> [--window about|main|quickopen|timeline|catalog|deps|hex|explain|clean|batch|settings] [--open <assembly>] [--select <type>] [--query <text>]
 ILXP --render-water <out.png> [--width <n>] [--height <n>] [--frames <n>]
 ```
 
@@ -244,12 +255,36 @@ Measured on `ILXP.exe`: depth 3 → 608 nodes / 1.4 s, "everything" → 10 201 n
 * **Version diff** (`File → Compare versions…`, `--diff`) — matches members by identity and
   compares IL hashes, so offsets and branch targets do not create false positives. Reports
   added / removed / changed with `body added`, `body removed`, `body differs`.
-* **Version timeline** (`Edit → Version timeline…`, `--timeline <folder>`) — recursively scans a
-  folder, groups managed assemblies by simple name and shows the names that exist in more than one
+* **Version timeline** (`Edit → Version timeline…`, `--timeline <folder>`) — recursively scans a  folder, groups managed assemblies by simple name and shows the names that exist in more than one
   version, side by side: version, target framework (from `TargetFrameworkAttribute`), date, size and
   an on-demand obfuscation score. Sorted by version rather than by directory order; corrupt, native
   and locked files are skipped silently. Double-click reveals the file in Explorer, and
   *Compare with previous* runs the version diff between two neighbouring entries.
+* **Collection catalog** (`File → Collection catalog…`, `--catalog <folder>`) — walks a folder or a
+  whole drive, indexes every .NET assembly into a tab-separated `catalog.tsv` (path, size, version,
+  target framework, runtime, culture, key token, type/method counts, on-demand obfuscation score and
+  SHA-256), merges instead of overwriting, and searches by name, path or framework. Corrupt, native
+  and zero-byte files are recorded, not rejected.
+* **Dependency map** (`Edit → Dependency map…`, `--deps <assembly>`) — the reference graph with
+  `[missing]`, `[v mismatch]`, `[unreadable]` and `[cycle]` markers, a shortest-path query, and a
+  Graphviz DOT export. Exits 1 when a reference is missing, so it doubles as a deployment check.
+* **Hex viewer** (`View → Hex viewer…`, `--hex`, `--pe-structure`) — a paged hex dump with every PE
+  and metadata structure highlighted (DOS/PE/COFF/optional headers, sections, CLR header, metadata
+  root, all five heaps, resources, entry point), offset and RVA navigation, and byte-pattern search.
+  Truncated and non-PE files degrade to what is readable instead of failing.
+* **Explain this method** (`Edit → Explain this method…`, `--explain`) — every IL instruction with a
+  plain-English meaning, a nested pseudocode sketch (branches, loops, `try`/`catch`/`finally`,
+  constructor chaining) and a short summary plus observations such as "returns field `text`".
+* **Batch decompile** (`File → Batch decompile folder…`, `--batch`) — a whole folder tree to IL, C#
+  or VB, one folder per assembly, tolerant of native/truncated/locked files, with an `index.md`
+  manifest of SHA-256 and per-assembly stats.
+* **Test assembly generator** (`--gen-fixture`) — builds a real assembly containing generics,
+  interfaces, properties, events, delegates, lambdas, iterators, async state machines, exception
+  handling, P/Invoke, switch tables, arrays, boxing and recursion. Deterministic for a seed, so it
+  works as a regression fixture for the whole pipeline.
+* **Settings migration** (`Settings → Import`, `--import-settings`) — reads ILSpy and dnSpy
+  settings, previews the mapping (dry run by default), applies only the options ILXP actually has,
+  and exports/imports a portable `.ilxp-settings` file.
 * **Preservation bundle** (`File → Export preservation bundle…`, `--bundle`) — one folder with
   the original bytes and PDB, the IL listing, decompiled IL/C#/VB, every embedded resource,
   the health report and a `manifest.txt` with a SHA-256 for each file.
@@ -319,6 +354,13 @@ src/ILXP/                     application source
   FileContentInspector.cs     resource classification / hex dump / .resources view
   Accuracy.cs, Decompiler.cs  export helpers and structural completeness metrics
   VersionTimeline.cs          same-named assemblies of different versions in a folder
+  AssemblyCatalog.cs          collection index of every assembly under a folder (TSV)
+  DependencyMap.cs            assembly reference graph, missing/cycle detection, DOT export
+  HexViewer.cs                hex dump with PE and metadata region map
+  MethodExplainer.cs          IL -> pseudocode -> plain-English explanation of one method
+  BatchDecompiler.cs          decompile a whole folder tree with an index manifest
+  TestAssemblyGenerator.cs    deterministic fixtures with selectable IL constructs
+  SettingsMigration.cs        ILSpy/dnSpy import and portable .ilxp-settings
   PortableMode.cs             --portable / portable.txt: settings and logs next to the exe
   HeadlessShell.cs            scriptable command shell (--headless)
   MainForm.cs, MainForm.Designer.cs, MainForm.Tree.cs, AboutForm.cs
@@ -326,7 +368,8 @@ src/ILXP/                     application source
   Deobfuscation/              IL cleanup passes (ported from Unscrambler)
   Interop/                    managed ILDasm/ILAsm/disassembler + native fallbacks
   Music/                      MIDI I/O, GM instrument map, synthesizer, player
-  UI/                         WaterLogo (interactive water surface), PianoRoll, TimelineForm
+  UI/                         WaterLogo, PianoRoll, TimelineForm, CatalogForm, DependencyMapForm,
+                              HexViewForm, ExplainForm, CleanAssemblyForm, BatchForm
   Resources/                  embedded images and tree icon payload
 src/Cecil/                    Mono.Cecil 0.9.6.4, decompiled and embedded as source
 src/Cecil.Pdb/                Mono.Cecil.Pdb, decompiled and embedded as source

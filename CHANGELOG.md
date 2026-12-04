@@ -3,6 +3,32 @@
 All notable changes to ILXP. The format is loosely [Keep a Changelog](https://keepachangelog.com/);
 versions follow the GitHub releases.
 
+## Unreleased — analysis workbench
+
+### Added
+- **Collection catalog** (`File → Collection catalog…`, `--catalog`): indexes every .NET assembly
+  under a folder into a TSV catalog, merges instead of overwriting, searches by name, path or
+  target framework, and computes obfuscation scores and SHA-256 on demand.
+- **Dependency map** (`Edit → Dependency map…`, `--deps`): reference graph with `[missing]`,
+  `[v mismatch]`, `[unreadable]` and `[cycle]` markers, a shortest-path query and a Graphviz DOT
+  export. Exit code 1 means a reference is missing.
+- **Hex viewer** (`View → Hex viewer…`, `--hex`, `--pe-structure`): paged hex dump with every PE
+  and metadata structure highlighted, offset/RVA navigation and byte-pattern search. Truncated
+  and non-PE files degrade to whatever is readable.
+- **Explain this method** (`Edit → Explain this method…`, `--explain`): per-instruction meaning,
+  nested pseudocode and a summary with observations.
+- **Batch decompile** (`File → Batch decompile folder…`, `--batch`): a whole folder tree to IL, C#
+  or VB with an `index.md` manifest; native, corrupt and locked files are skipped, not fatal.
+- **Test assembly generator** (`--gen-fixture`): deterministic fixtures covering generics,
+  interfaces, properties, events, lambdas, iterators, async state machines, exception handling,
+  P/Invoke, switch tables, arrays, boxing and recursion.
+- **Settings migration** (`Settings → Import`, `--import-settings`): imports ILSpy/dnSpy settings
+  with a dry-run preview, and exports/imports portable `.ilxp-settings` files.
+- **Clean assembly dialog** (`Edit → Clean assembly…`): pass selection with descriptions, a dry
+  run that writes nothing, and an apply step to a chosen output file.
+- **Six more deobfuscation passes**, completing the Unscrambler set: `calli`, `Convert.ToInt32`,
+  `Double.Parse`, hide-calls proxies, interface indirection loops and locals-to-fields.
+
 ## Unreleased
 
 ### Added
