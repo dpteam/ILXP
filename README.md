@@ -1,14 +1,45 @@
 # ILXP
 
-![ILXP main window](docs/screenshot-main.png)
+<p align="center">
+  <img src="docs/logo.png" alt="ILXP" width="440">
+</p>
 
-ILXP is a preserved and restored .NET decompiler / IL analysis tool. It started life as a
-decompiled copy of the old **CodeReflect** decompiler (DevExtras) and is being rebuilt into a
-maintainable, deobfuscated application with additional functionality merged from other open
-tools (ILSpy, dnSpy, de4dot and the Unscrambler feature set).
+<p align="center">
+  <a href="https://github.com/dpteam/ILXP/actions/workflows/build.yml"><img src="https://github.com/dpteam/ILXP/actions/workflows/build.yml/badge.svg?branch=master" alt="build"></a>
+  <img src="https://img.shields.io/badge/.NET%20Framework-4.0-512BD4" alt=".NET Framework 4.0">
+  <img src="https://img.shields.io/badge/platform-Windows%20XP%E2%80%9311-0078D6" alt="Windows XP to 11">
+  <img src="https://img.shields.io/badge/architecture-x86%20%7C%20x64-lightgrey" alt="x86 and x64">
+  <img src="https://img.shields.io/badge/output-single%20exe-success" alt="single executable">
+</p>
 
-The screenshot above is ILXP decompiling **itself**: the tree shows the real types of
-`ILXP.exe`, and the right pane shows the IL view of `ILXP.CodeEditor`.
+**ILXP is a .NET decompiler, IL analysis workbench and preservation tool.** It opens an assembly,
+browses its metadata as a tree, shows decompiled IL / C# / VB, and can take the whole thing apart
+and put it back together again — including reassembling the IL into a working executable.
+
+It started life as a decompiled copy of the old **CodeReflect** decompiler (DevExtras) and is
+being rebuilt into a maintainable, deobfuscated application with functionality merged from other
+open tools (ILSpy, dnSpy, de4dot, Unscrambler).
+
+<p align="center">
+  <img src="docs/screenshot-main.png" alt="ILXP main window" width="900">
+  <br>
+  <em>ILXP decompiling itself: the tree shows the real types of <code>ILXP.exe</code>, the right
+  pane shows the IL view of <code>ILXP.CodeEditor</code>.</em>
+</p>
+
+What makes it different from the tools it borrows from:
+
+* **It round-trips.** `--fixpoint` decompiles an assembly to IL, reassembles it with the built-in
+  managed assembler and diffs the result: **100 % member and 100 % body fidelity** on ILXP itself
+  (4 251 bodies), System.Core (7 852), System.Xml (12 251) and mscorlib (25 337). Exception-handler
+  tables, generics, P/Invoke, properties, events and the assembly identity (name, version, culture)
+  all survive.
+* **It preserves.** The preservation bundle writes the original bytes, PDB, IL listing,
+  decompilation in three languages, every embedded resource and a SHA-256 manifest into one folder.
+* **It explains itself.** Every failure is logged through `Trace` and degrades gracefully; damaged
+  assemblies are carved out of memory dumps instead of rejected.
+* **It runs on the old machines too.** .NET Framework 4.0, x86 and x64, Windows XP compatible, no
+  runtime dependencies at startup, everything needed is source in this repository.
 
 The project is deliberately conservative:
 
@@ -349,15 +380,23 @@ dragging distorts the image and produces visible blue ripples; ambient drops kee
 
 See [PROJECT_STATE.md](PROJECT_STATE.md) for the current state and [ROADMAP.md](ROADMAP.md)
 for the plan. The short version: the application builds, starts, loads assemblies, renders
-IL/C#/VB, extracts resources, can call ILDasm/ILAsm, and has a working CLI. The remaining
-large work items are the full merge of de4dot/dnSpy functionality and a complete rename of
-the remaining obfuscated member names inside `StatementDecompiler`.
+IL/C#/VB, extracts resources, can call ILDasm/ILAsm, and has a working CLI. IL round-trips at
+100 % member and body fidelity on the framework assemblies used as fixtures. The remaining large
+work items are the full merge of de4dot/dnSpy functionality, the remaining obfuscated member
+names inside `StatementDecompiler`, and its loop / try-catch reconstruction.
 
 ## Documentation
 
 * [ARCHITECTURE.md](ARCHITECTURE.md) – how the decompiler and UI fit together
-* [ROADMAP.md](ROADMAP.md) – planned work
-* [ROADMAP.md](ROADMAP.md) – feature backlog (music, tree, dialects, compatibility)
+* [ROADMAP.md](ROADMAP.md) – the plan and the full backlog, ordered from easy to hard
 * [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) – findings for the shipped native tools
 * [PROJECT_STATE.md](PROJECT_STATE.md) – state, conventions, next steps
 * [PROMPT.md](PROMPT.md) – original task statement and rules
+
+## License and provenance
+
+ILXP is a preservation project. The decompiler engine originates from the old **CodeReflect**
+decompiler by DevExtras; this repository restores, renames and modernises that code. Portions of
+the analysis features are informed by the open-source projects ILSpy, dnSpy, de4dot and
+Unscrambler, which are referenced in `refs/` for study and are not shipped as binaries. See
+[REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) for what came from where.
