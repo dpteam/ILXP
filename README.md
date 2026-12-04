@@ -390,6 +390,7 @@ names inside `StatementDecompiler`, and its loop / try-catch reconstruction.
 * [ARCHITECTURE.md](ARCHITECTURE.md) – how the decompiler and UI fit together
 * [ROADMAP.md](ROADMAP.md) – the plan and the full backlog, ordered from easy to hard
 * [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) – findings for the shipped native tools
+* [CHANGELOG.md](CHANGELOG.md) – what changed in each release
 * [PROJECT_STATE.md](PROJECT_STATE.md) – state, conventions, next steps
 * [PROMPT.md](PROMPT.md) – original task statement and rules
 
